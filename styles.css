@@ -1253,7 +1253,12 @@ body.is-artwork-viewing .player-artwork-close-icon { display: block; }
   .app-shell { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; padding-bottom: 0 !important; }
   .app-shell > main { flex: 1; min-height: 0; overflow: hidden; }
   .library { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; padding: 0 !important; }
-  .library-sticky { position: relative !important; inset: auto; flex: none; }
+  .library-sticky {
+    position: relative !important;
+    inset: auto;
+    flex: none;
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  }
   .track-list {
     position: relative;
     z-index: 1;
