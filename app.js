@@ -728,10 +728,10 @@
     els.artworkViewer.hidden = false;
     document.body.classList.add("is-artwork-viewing");
     els.playerArtworkButton.setAttribute("aria-label", "Close track artwork");
-    const stickyBottom = els.librarySticky.getBoundingClientRect().bottom;
-    const playerTop = els.player.getBoundingClientRect().top;
+    const stickyBottom = portraitRect(els.librarySticky).bottom;
+    const playerTop = portraitRect(els.player).top;
     els.artworkViewer.style.top = `${Math.max(0, stickyBottom)}px`;
-    els.artworkViewer.style.bottom = `${Math.max(0, window.innerHeight - playerTop)}px`;
+    els.artworkViewer.style.bottom = `${Math.max(0, portraitViewportHeight() - playerTop)}px`;
     if (supportsArtwork(track)) queueTrackArtwork(track);
   }
   function closeArtworkViewer() {
@@ -961,10 +961,10 @@
   function checkVisibleArtwork(force = false) {
     if (!state.token || !state.libraryFolder || !navigator.onLine || document.hidden) return;
     const ids = new Set([state.current?.id]);
-    const list = els.trackList.getBoundingClientRect();
+    const list = portraitRect(els.trackList);
     const collect = (image, id) => {
-      const rect = image.getBoundingClientRect();
-      if (rect.height && rect.bottom > Math.max(0, list.top) && rect.top < Math.min(innerHeight, list.bottom)) ids.add(id);
+      const rect = portraitRect(image);
+      if (rect.height && rect.bottom > Math.max(0, list.top) && rect.top < Math.min(portraitViewportHeight(), list.bottom)) ids.add(id);
     };
     for (const [id, images] of state.artworkElements) for (const image of images) collect(image, id);
     for (const image of state.recentArtworkElements.values()) {
@@ -1440,12 +1440,12 @@
       if (!target) return;
       const scroller = catalogScroller();
       const mobile = scroller === els.trackList;
-      const listRect = els.trackList.getBoundingClientRect();
-      const topEdge = mobile ? listRect.top : els.librarySticky.getBoundingClientRect().bottom;
-      const bottomEdge = mobile ? listRect.bottom : els.player.getBoundingClientRect().top;
+      const listRect = portraitRect(els.trackList);
+      const topEdge = mobile ? listRect.top : portraitRect(els.librarySticky).bottom;
+      const bottomEdge = mobile ? listRect.bottom : portraitRect(els.player).top;
       els.tableBody.style.removeProperty("--letter-search-space");
-      const rowTop = target.getBoundingClientRect().top;
-      const resultsBelow = els.tableBody.getBoundingClientRect().bottom - rowTop;
+      const rowTop = portraitRect(target).top;
+      const resultsBelow = portraitRect(els.tableBody).bottom - rowTop;
       const endPadding = parseFloat(getComputedStyle(els.trackList).paddingBottom) || 0;
       const extra = Math.max(0, Math.ceil(bottomEdge - topEdge - resultsBelow - endPadding));
       els.tableBody.style.setProperty("--letter-search-space", `${extra}px`);
@@ -1458,8 +1458,24 @@
       trackNumber(a.track_number) - trackNumber(b.track_number) ||
       compareTrackNames(trackTitle(a), trackTitle(b));
   }
+  const phoneLandscape = window.matchMedia("(orientation: landscape) and (pointer: coarse) and (max-height: 699px)");
+  function usesMobileList() {
+    return phoneLandscape.matches || window.matchMedia("(max-width: 699px)").matches;
+  }
+  function portraitRect(element) {
+    const rect = element.getBoundingClientRect();
+    const turn = document.body.dataset.portraitTurn;
+    if (!turn) return rect;
+    const bounds = document.body.getBoundingClientRect();
+    return turn === "clockwise"
+      ? { top: bounds.right - rect.right, bottom: bounds.right - rect.left, height: rect.width }
+      : { top: rect.left - bounds.left, bottom: rect.right - bounds.left, height: rect.width };
+  }
+  function portraitViewportHeight() {
+    return document.body.dataset.portraitTurn ? document.body.clientHeight : window.innerHeight;
+  }
   function catalogScroller() {
-    return window.matchMedia("(max-width: 699px)").matches ? els.trackList : document.scrollingElement;
+    return usesMobileList() ? els.trackList : document.scrollingElement;
   }
   let activeScrollKey = null;
   let saveScrollTimer;
@@ -1989,7 +2005,7 @@
       document.querySelectorAll(".track-overflow-menu").forEach((other) => { if (other !== menu) other.hidden = true; });
       menu.hidden = !menu.hidden;
       menu.classList.remove("opens-up");
-      if (!menu.hidden && menu.getBoundingClientRect().bottom > Math.min(window.innerHeight, els.player.getBoundingClientRect().top)) {
+      if (!menu.hidden && portraitRect(menu).bottom > Math.min(portraitViewportHeight(), portraitRect(els.player).top)) {
         menu.classList.add("opens-up");
       }
     });
@@ -2366,7 +2382,7 @@
   function syncSearchState() {
     document.body.classList.toggle("is-searching", Boolean(els.search.value.trim()));
     const viewport = window.visualViewport;
-    if (!viewport || !window.matchMedia("(max-width: 699px)").matches) {
+    if (!viewport || !usesMobileList() || phoneLandscape.matches) {
       keyboardOpen = false;
       keyboardBaselineHeight = viewport?.height || window.innerHeight;
     } else {
@@ -2385,15 +2401,22 @@
     document.body.classList.toggle("is-keyboard-open", keyboardOpen);
   }
   function syncMobileViewport() {
-    const viewport = window.visualViewport;
+    const sideways = phoneLandscape.matches;
+    if (sideways) {
+      const angle = window.screen.orientation?.angle;
+      document.body.dataset.portraitTurn = (window.orientation === -90 || angle === 270) ? "counterclockwise" : "clockwise";
+    } else {
+      delete document.body.dataset.portraitTurn;
+    }
+    const viewport = sideways ? null : window.visualViewport;
     const viewportTop = Math.max(0, viewport?.offsetTop || 0);
     const viewportBottom = Math.max(0, window.innerHeight - viewportTop - (viewport?.height || window.innerHeight));
     els.librarySticky.style.top = `${viewportTop}px`;
     document.documentElement.style.setProperty("--visual-viewport-top", `${viewportTop}px`);
     document.documentElement.style.setProperty("--visual-viewport-bottom", `${viewportBottom}px`);
-    const stickyHeight = els.librarySticky.getBoundingClientRect().height;
+    const stickyHeight = portraitRect(els.librarySticky).height;
     if (stickyHeight > 0) document.documentElement.style.setProperty("--library-sticky-height", `${stickyHeight}px`);
-    const playerHeight = els.player.getBoundingClientRect().height;
+    const playerHeight = portraitRect(els.player).height;
     if (playerHeight > 0) document.documentElement.style.setProperty("--player-height", `${playerHeight}px`);
   }
   let viewportSyncPending = false;
@@ -2440,8 +2463,7 @@
   }
   function updateSearchResults() {
     const searching = Boolean(els.search.value.trim());
-    const scroller = window.matchMedia("(max-width: 699px)").matches
-      ? els.trackList : document.scrollingElement;
+    const scroller = catalogScroller();
     els.clearSearch.disabled = !els.search.value;
     syncSearchState();
     schedulePlaybackWarmup();
@@ -2605,10 +2627,10 @@
   window.addEventListener("resize", () => {
     if (!els.artworkViewer.hidden && state.viewerTrack) {
       updateViewerArtwork(state.viewerTrack);
-      const stickyBottom = els.librarySticky.getBoundingClientRect().bottom;
-      const playerTop = els.player.getBoundingClientRect().top;
+      const stickyBottom = portraitRect(els.librarySticky).bottom;
+      const playerTop = portraitRect(els.player).top;
       els.artworkViewer.style.top = `${Math.max(0, stickyBottom)}px`;
-      els.artworkViewer.style.bottom = `${Math.max(0, window.innerHeight - playerTop)}px`;
+      els.artworkViewer.style.bottom = `${Math.max(0, portraitViewportHeight() - playerTop)}px`;
     }
   });
   window.addEventListener("resize", updateTitleMarquee);

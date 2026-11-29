@@ -295,6 +295,25 @@
   const notifyPlayer = (type) => {
     if (window.parent !== window) window.parent.postMessage({ type }, location.origin);
   };
+  async function loadCommitMessage(commit) {
+    const key = "flurb.buildMessage";
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+    let message = saved?.commit === commit ? saved.message : "";
+    if (!message && navigator.onLine) {
+      const response = await fetch(`https://api.github.com/repos/joecorsi/flurb-web/commits/${commit}`);
+      if (response.ok) {
+        const data = await response.json();
+        if (data.sha === commit && typeof data.commit?.message === "string") {
+          message = data.commit.message;
+          try { localStorage.setItem(key, JSON.stringify({ commit, message })); } catch (_) {}
+        }
+      }
+    }
+    const row = document.querySelector("#build-message-row");
+    document.querySelector("#build-message").textContent = message || "Unavailable";
+    row.hidden = false;
+  }
   async function loadBuildInfo() {
     try {
       const response = await fetch("./build-info.json");
@@ -311,6 +330,10 @@
       document.querySelector("#build-unavailable").hidden = true;
       const date = Date.parse(builtAt);
       if (Number.isFinite(date)) document.querySelector("#build-date").textContent = formatLoginDate(date);
+      await loadCommitMessage(commit).catch(() => {
+        document.querySelector("#build-message").textContent = "Unavailable";
+        document.querySelector("#build-message-row").hidden = false;
+      });
     } catch (_) {}
   }
   loadBuildInfo();
