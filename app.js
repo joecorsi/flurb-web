@@ -2753,6 +2753,12 @@
       navigator.audioSession.addEventListener?.("statechange", renderProgress);
     }
   } catch (_) {}
+  function lockPortraitWhenSupported() {
+    if (!document.fullscreenElement && !window.matchMedia("(display-mode: standalone)").matches) return;
+    window.screen.orientation?.lock?.("portrait-primary").catch(() => {});
+  }
+  document.addEventListener("fullscreenchange", lockPortraitWhenSupported);
+  window.addEventListener("pageshow", lockPortraitWhenSupported);
   registerMediaSessionActions();
   installHistoryNavigation();
   renderLucideIcons();

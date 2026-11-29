@@ -1,10 +1,10 @@
 "use strict";
 
-const CACHE = "flurb-shell-v33";
+const CACHE = "flurb-shell-v34";
 const FILES = [
   "./index.html", "./settings.html", "./app.js", "./settings.js", "./turso-sync.js",
   "./artwork-cache.js", "./offline-audio.js", "./playback-queue.js", "./styles.css",
-  "./favicon.png", "./apple-touch-icon.png"
+  "./favicon.png", "./apple-touch-icon.png", "./manifest.webmanifest", "./build-info.json"
 ];
 const scope = new URL(self.registration.scope);
 const shell = new Map(FILES.map((file) => {

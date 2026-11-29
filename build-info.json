@@ -1,0 +1,7 @@
+---
+layout: null
+---
+{
+  "commit": {{ site.github.build_revision | jsonify }},
+  "builtAt": {{ site.time | date_to_xmlschema | jsonify }}
+}

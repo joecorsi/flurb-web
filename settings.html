@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="./styles.css?v=search-letter-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./settings.js?v=offline-audio-1" defer></script>
+  <script src="./settings.js?v=build-details-1" defer></script>
 </head>
 <body class="settings-page">
   <main class="settings-shell">
@@ -63,6 +63,15 @@
         <progress id="offline-audio-bar" value="0" max="1"></progress>
       </div>
       <p class="settings-status" id="offline-audio-status" role="status"></p>
+    </section>
+    <section class="settings-panel" aria-labelledby="build-heading">
+      <header class="settings-panel-header">
+        <h1 id="build-heading">Build information</h1>
+      </header>
+      <dl class="settings-account turso-sync-details">
+        <div><dt>Commit</dt><dd><a class="settings-reconnect" id="build-commit" hidden></a><span id="build-unavailable">Unavailable</span></dd></div>
+        <div><dt>Built</dt><dd id="build-date">—</dd></div>
+      </dl>
     </section>
   </main>
 </body>

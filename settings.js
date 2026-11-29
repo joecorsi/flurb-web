@@ -295,6 +295,26 @@
   const notifyPlayer = (type) => {
     if (window.parent !== window) window.parent.postMessage({ type }, location.origin);
   };
+  async function loadBuildInfo() {
+    try {
+      const response = await fetch("./build-info.json");
+      if (!response.ok) return;
+      const { commit, builtAt } = await response.json();
+      if (typeof commit !== "string" || !/^[a-f0-9]{40}$/.test(commit)) return;
+      const link = document.querySelector("#build-commit");
+      link.href = `https://github.com/joecorsi/flurb-web/commit/${commit}`;
+      link.textContent = commit.slice(0, 7);
+      link.title = commit;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.hidden = false;
+      document.querySelector("#build-unavailable").hidden = true;
+      const date = Date.parse(builtAt);
+      if (Number.isFinite(date)) document.querySelector("#build-date").textContent = formatLoginDate(date);
+    } catch (_) {}
+  }
+  loadBuildInfo();
+
   const offlinePreference = window.FlurbOfflineAudio.preference;
   const offlineToggle = document.querySelector("#offline-audio-toggle");
   const offlineProgress = document.querySelector("#offline-audio-progress");
