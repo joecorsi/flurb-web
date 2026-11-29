@@ -2403,6 +2403,11 @@
     const viewportBottom = Math.max(0, window.innerHeight - viewportTop - (viewport?.height || window.innerHeight));
     document.documentElement.style.setProperty("--visual-viewport-top", `${viewportTop}px`);
     document.documentElement.style.setProperty("--visual-viewport-bottom", `${viewportBottom}px`);
+    if (viewport) document.documentElement.style.setProperty("--keyboard-viewport-height", `${viewport.height}px`);
+    else document.documentElement.style.removeProperty("--keyboard-viewport-height");
+    if (!keyboardOpen && usesMobileList() && document.scrollingElement.scrollTop) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
     const stickyHeight = els.librarySticky.getBoundingClientRect().height;
     if (stickyHeight > 0) document.documentElement.style.setProperty("--library-sticky-height", `${stickyHeight}px`);
     const playerHeight = els.player.getBoundingClientRect().height;
