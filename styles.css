@@ -1257,7 +1257,7 @@ body.is-artwork-viewing .player-artwork-close-icon { display: block; }
     position: relative !important;
     inset: auto;
     flex: none;
-    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    -webkit-backdrop-filter: none;
   }
   .track-list {
     position: relative;

@@ -2105,10 +2105,10 @@
     streamConnection.href = url.origin;
     document.head.append(streamConnection);
   }
-  function playbackLink(track, refresh = false) {
+  function playbackLink(track, refresh = false, remoteOnly = false) {
     const path = dropboxTrackPath(track);
     const localKey = offlineTrackKey(track);
-    const local = isSavedOffline(track) || (!navigator.onLine && offlinePlan?.tracks.has(localKey));
+    const local = !remoteOnly && (isSavedOffline(track) || (!navigator.onLine && offlinePlan?.tracks.has(localKey)));
     const key = local ? `saved:${localKey}` : path;
     const links = state.playbackLinks;
     const previous = links.get(key);
@@ -2121,6 +2121,7 @@
       }
       if (!navigator.onLine) throw new Error("This track hasn’t been saved for offline playback.");
       entry.link = (await dropbox("/files/get_temporary_link", { path })).link;
+      if (typeof entry.link !== "string" || !entry.link) throw new Error("Dropbox didn’t return a playback link.");
       if (!state.loadingTrack) preconnectStream(entry.link);
     })().catch((error) => {
       if (links.get(key) === entry) links.delete(key);
@@ -2196,17 +2197,32 @@
   }
   async function startAudio() {
     setAudioSessionType("playback");
+    const { audio } = els;
     let timeout;
+    let resetTimeout;
+    const stalled = new Promise((_, reject) => {
+      resetTimeout = () => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => reject(new DOMException("No audio data arrived for 30 seconds.", "TimeoutError")), 30000);
+      };
+      resetTimeout();
+    });
+    audio.addEventListener("progress", resetTimeout);
     try {
-      await Promise.race([
-        els.audio.play(),
-        new Promise((_, reject) => {
-          timeout = setTimeout(() => reject(new Error("The audio stream did not start.")), 8000);
-        })
-      ]);
+      await Promise.race([audio.play(), stalled]);
     } finally {
       clearTimeout(timeout);
+      audio.removeEventListener("progress", resetTimeout);
     }
+  }
+  function playbackFailure(error) {
+    if (error.name === "NotAllowedError") return "The browser blocked playback. Tap Play to try again.";
+    const messages = {
+      2: "The audio stream was interrupted while loading.",
+      3: "The browser couldn’t decode the audio file.",
+      4: "The audio file is unavailable or its format isn’t supported."
+    };
+    return messages[els.audio.error?.code] || friendlyError(error);
   }
   function playAudioSource(track, entry, position) {
     state.bufferingAudio = true;
@@ -2231,7 +2247,7 @@
     state.bufferingAudio = true;
     state.playbackPosition = position;
     try {
-      const entry = playbackLink(track, refreshLink);
+      const entry = playbackLink(track, refreshLink, refreshLink && Boolean(state.audioObjectURL) && navigator.onLine);
       // Use the prepared link on the ended callback's call stack.
       const started = entry.link || entry.blob ? playAudioSource(track, entry, position) : entry.pending.then(() => {
         if (requestId === state.playRequest) return playAudioSource(track, entry, position);
@@ -2255,8 +2271,9 @@
       const error = await result;
       if (requestId !== state.playRequest) return;
       if (error) {
+        if (error.name === "TimeoutError") els.audio.pause();
         if ((!entry.link && !entry.blob) || refreshLink || error.name === "NotAllowedError") throw error;
-        const replacement = playbackLink(track, true);
+        const replacement = playbackLink(track, true, Boolean(entry.blob) && navigator.onLine);
         await replacement.pending;
         if (requestId !== state.playRequest) return;
         await playAudioSource(track, replacement, position);
@@ -2264,7 +2281,8 @@
       if (requestId === state.playRequest) hideNotice();
     } catch (error) {
       if (requestId === state.playRequest) {
-        const reason = /path\/not_found/.test(error.message) ? "This file is missing from this device’s Dropbox music folder." : friendlyError(error);
+        if (error.name === "TimeoutError") els.audio.pause();
+        const reason = /path\/not_found/.test(error.message) ? "This file is missing from this device’s Dropbox music folder." : playbackFailure(error);
         showNotice(`Could not play this track. ${reason}`, "error");
       }
     } finally {
@@ -2296,8 +2314,10 @@
       }
     } catch (error) {
       if (requestId !== state.playRequest) return;
+      if (error.name === "TimeoutError") audio.pause();
       if (error.name === "NotAllowedError") {
-        showNotice(friendlyError(error), "error");
+        if (audio.paused) setAudioSessionType("auto");
+        showNotice(playbackFailure(error), "error");
         return;
       }
       return playQueuedTrack({ position, refreshLink: true });
@@ -2771,7 +2791,9 @@
     }
   });
   els.audio.addEventListener("error", () => {
-    if (state.current && !els.audio.paused) showNotice("The audio stream was interrupted. Try playing the track again.", "error");
+    if (state.current && !state.loadingTrack && !els.audio.paused) {
+      showNotice(playbackFailure(new Error("The audio stream was interrupted. Tap Play to retry.")), "error");
+    }
   });
 
 
