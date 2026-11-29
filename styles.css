@@ -1252,11 +1252,18 @@ body.is-artwork-viewing .player-artwork-close-icon { display: block; }
   html.player-page, .player-page body { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
   .app-shell { display: flex; flex-direction: column; height: 100dvh; min-height: 0; overflow: hidden; padding-bottom: 0 !important; }
   .app-shell > main { flex: 1; min-height: 0; overflow: hidden; }
-  .library { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; padding: 0 !important; }
+  .library {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    padding: var(--library-sticky-height) 0 0 !important;
+  }
+  /* WebKit uses opaque fixed content at the top edge to suppress its scroll blur. */
   .library-sticky {
-    position: relative !important;
-    inset: auto;
-    flex: none;
+    inset: 0 0 auto;
     -webkit-backdrop-filter: none;
   }
   .track-list {
