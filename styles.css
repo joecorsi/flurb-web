@@ -1590,22 +1590,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .track-rows { padding-bottom: var(--letter-search-space, 0px); }
 
 
-/* Keep a portrait canvas when a phone browser rotates the viewport anyway. */
-html.player-page body[data-portrait-turn] {
-  position: fixed;
-  inset: 0 auto auto 0;
-  width: 100dvh;
-  height: 100dvw;
-  transform-origin: top left;
-}
-body[data-portrait-turn="clockwise"] { transform: translateX(100dvw) rotate(90deg); }
-body[data-portrait-turn="counterclockwise"] { transform: translateY(100dvh) rotate(-90deg); }
-body[data-portrait-turn] .app-shell { height: 100%; }
-body[data-portrait-turn] .playlist-picker {
-  width: calc(100dvh - 20px);
-  max-height: min(36rem, calc(100dvw - 20px));
-}
 .build-message { white-space: pre-wrap; }
-body[data-portrait-turn="clockwise"] dialog { rotate: 90deg; }
-body[data-portrait-turn="counterclockwise"] dialog { rotate: -90deg; }
 #build-message-row[hidden] { display: none; }
