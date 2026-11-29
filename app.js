@@ -2403,8 +2403,10 @@
   function syncMobileViewport() {
     const sideways = phoneLandscape.matches;
     if (sideways) {
-      const angle = window.screen.orientation?.angle;
-      document.body.dataset.portraitTurn = (window.orientation === -90 || angle === 270) ? "counterclockwise" : "clockwise";
+      const legacyAngle = window.orientation;
+      const angle = Math.abs(legacyAngle) === 90 ? legacyAngle : window.screen.orientation?.angle;
+      // Counter-rotate the portrait canvas against the browser's turn.
+      document.body.dataset.portraitTurn = angle === -90 || angle === 270 ? "clockwise" : "counterclockwise";
     } else {
       delete document.body.dataset.portraitTurn;
     }
