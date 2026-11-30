@@ -2071,7 +2071,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .desktop-album-artwork .recent-album-cover { height: 100%; border-radius: 6px; }
   .track-rows .desktop-album-group > .track-row[aria-current="true"] { --row-fill: var(--lime); color: #fff; }
   .track-rows .desktop-album-group > .track-row[aria-current="true"] .track-name { color: inherit; }
-  .track-rows .desktop-album-group > .track-row[aria-current="true"] .track-favorite { color: #fff !important; }
+  .track-rows .desktop-album-group > .track-row[aria-current="true"] :is(.track-favorite, .track-saved) { color: #fff !important; }
 
   .track-row .track-actions .icon-button { width: 24px; height: 24px; transition: none; }
   .track-row .track-actions .icon-button svg { width: 15px; height: 15px; }
