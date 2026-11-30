@@ -1629,6 +1629,23 @@ html { -webkit-tap-highlight-color: transparent; }
     font-size: .78rem;
   }
   .desktop-sidebar button { cursor: default; }
+  .desktop-playlist-toolbar { justify-content: flex-start; gap: 3px; }
+  .desktop-playlist-toolbar > span { margin-right: 4px; }
+  .desktop-nav-heading.desktop-playlist-toolbar button {
+    display: grid;
+    place-items: center;
+    width: 21px;
+    height: 21px;
+    padding: 0;
+  }
+  .desktop-playlist-toolbar button svg { width: 15px; height: 15px; }
+  .desktop-playlist-toolbar button:is(:hover, [aria-expanded="true"], .is-filtered) { color: #fff; }
+  #desktop-filter-playlists .lucide-x,
+  #desktop-filter-playlists.is-filtered:hover .lucide-list-filter { display: none; }
+  #desktop-filter-playlists.is-filtered:hover .lucide-x { display: block; }
+  .desktop-playlist-options button[aria-pressed="false"] .lucide-check,
+  .desktop-playlist-options button[aria-pressed="true"] svg:not(.lucide-check) { display: none; }
+  .desktop-playlist-options .lucide-check { color: var(--lime); }
   .desktop-nav-heading button { padding: 2px 6px; color: inherit; border: 0; background: none; cursor: default; }
   .desktop-settings #settings-button { width: 28px; height: 28px; min-height: 0; }
   .desktop-settings #settings-button > .lucide-settings { display: block; width: 17px; height: 17px; }
@@ -1790,7 +1807,7 @@ html { -webkit-tap-highlight-color: transparent; }
     display: grid;
     place-items: center;
     height: 34px;
-    border-top: 1px solid #333;
+    border-top: 1px solid transparent;
     background: #171717;
   }
   .table-summary .track-count { width: 100%; height: 100%; margin: 0; }
@@ -1919,6 +1936,7 @@ html { -webkit-tap-highlight-color: transparent; }
     justify-content: center;
     align-content: center;
     border: 0;
+    border-bottom: 1px solid #333;
     background: #171717;
   }
   .player-track {
@@ -2031,6 +2049,9 @@ html { -webkit-tap-highlight-color: transparent; }
   #artwork-viewer-close,
   #artwork-viewer-close:hover:not(:disabled),
   #artwork-viewer-close:active { background: transparent; border: 0; border-radius: 0; }
+  #artwork-viewer-close { color: #97979b; transition: none; }
+  #artwork-viewer-close:hover:not(:disabled),
+  #artwork-viewer-close:active { color: #fff; }
   #artwork-viewer-close svg { width: 27px; height: 27px; }
   body.is-artwork-viewing #player-artwork-button {
     display: block;

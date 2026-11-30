@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=desktop-transport-1">
+  <link rel="stylesheet" href="./styles.css?v=desktop-playlist-toolbar-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=desktop-spacebar-1" defer></script>
+  <script src="./app.js?v=desktop-playlist-toolbar-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -29,7 +29,12 @@
         <button type="button" data-desktop-view="favorites"><i data-lucide="heart" aria-hidden="true"></i>Favorites</button>
         <button type="button" data-desktop-view="recent"><i data-lucide="clock-3" aria-hidden="true"></i>Recently added</button>
       </nav>
-      <div class="desktop-nav-heading"><span>Playlists</span><button type="button" id="desktop-add-playlist" aria-label="New playlist" title="New playlist">+</button></div>
+      <div class="desktop-nav-heading desktop-playlist-toolbar">
+        <span>Playlists</span>
+        <button type="button" id="desktop-add-playlist" aria-label="New playlist" title="New playlist"><i data-lucide="plus" aria-hidden="true"></i></button>
+        <button type="button" id="desktop-sort-playlists" aria-label="Sort playlists" title="Sort playlists" aria-expanded="false" aria-controls="desktop-playlist-sort-menu"><i data-lucide="arrow-down-up" aria-hidden="true"></i></button>
+        <button type="button" id="desktop-filter-playlists" aria-label="Filter playlists" title="Filter playlists" aria-expanded="false" aria-controls="desktop-playlist-filter-menu"><i data-lucide="list-filter" aria-hidden="true"></i><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
       <nav class="desktop-playlists" aria-label="Playlists"></nav>
     </aside>
     <main id="top">
@@ -152,6 +157,14 @@
       <button type="button" id="desktop-show-album"><i data-lucide="library" aria-hidden="true"></i>Show Album in Library</button>
       <hr aria-hidden="true">
       <button type="button" id="desktop-remove-track"><i data-lucide="list-minus" aria-hidden="true"></i>Delete from Playlist</button>
+    </div>
+    <div class="desktop-track-menu desktop-playlist-options" id="desktop-playlist-sort-menu" role="group" aria-label="Sort playlists" hidden>
+      <button type="button" data-playlist-sort="alpha" aria-pressed="true"><i data-lucide="arrow-down-a-z" aria-hidden="true"></i><i data-lucide="check" aria-hidden="true"></i>Alphabetical (A-Z)</button>
+      <button type="button" data-playlist-sort="newest" aria-pressed="false"><i data-lucide="clock-3" aria-hidden="true"></i><i data-lucide="check" aria-hidden="true"></i>Newest first</button>
+      <button type="button" data-playlist-sort="oldest" aria-pressed="false"><i data-lucide="clock-3" aria-hidden="true"></i><i data-lucide="check" aria-hidden="true"></i>Oldest first</button>
+    </div>
+    <div class="desktop-track-menu desktop-playlist-options" id="desktop-playlist-filter-menu" role="group" aria-label="Filter playlists" hidden>
+      <button type="button" id="desktop-filter-playlist-order"><i data-lucide="list-ordered" aria-hidden="true"></i>Playlist Order</button>
     </div>
     <div class="desktop-track-menu" id="desktop-playlist-menu" role="group" aria-label="Playlist actions" hidden>
       <button type="button" id="desktop-edit-playlist"><i data-lucide="pencil" aria-hidden="true"></i>Edit Playlist…</button>

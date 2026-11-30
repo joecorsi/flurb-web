@@ -14,6 +14,10 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
+    "plus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+    "arrow-down-up": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l4 4 4-4M7 20V4m6 4 4-4 4 4m-4-4v16"/></svg>',
+    "list-filter": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M7 12h10m-7 5h4"/></svg>',
+    "arrow-down-a-z": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 16 4 4 4-4M7 20V4m6 5 3-5 3 5m-5-2h4m-5 8h6l-6 5h6"/></svg>',
     "pencil": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 5M4 20l4-1 13-13a2 2 0 0 0-3-3L5 16l-1 4Z"/></svg>',
     "list-ordered": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h11M10 12h11M10 18h11M3 5l2-1v5M3 9h4M3 14a2 2 0 0 1 4 0c0 2-4 3-4 5h4"/></svg>',
     "check": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>',
@@ -1537,6 +1541,8 @@
   const desktopDate = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
   let desktopTrackCache;
   let desktopPlaylistRows;
+  let desktopPlaylistSortMode = "alpha";
+  let desktopPlaylistOrderOnly = false;
   function desktopTrackValue(track, field) {
     switch (field) {
       case "number": return Number(track.track_number) || 0;
@@ -1721,7 +1727,14 @@
     if (desktopPlaylistRows !== state.playlists) {
       desktopPlaylistRows = state.playlists;
       list.replaceChildren();
-      for (const playlist of state.playlists.slice().sort((a,b) => compareTrackNames(a.name,b.name))) {
+      const playlists = state.playlists.filter(playlist =>
+        !desktopPlaylistOrderOnly || (!playlist.smart_rule && playlist.manual_order != null));
+      if (desktopPlaylistSortMode === "alpha") playlists.sort((a, b) => compareTrackNames(a.name, b.name));
+      else {
+        playlists.sort((a, b) => (a.created_at ?? -Infinity) - (b.created_at ?? -Infinity) || 0);
+        if (desktopPlaylistSortMode === "newest") playlists.reverse();
+      }
+      for (const playlist of playlists) {
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.playlistId = playlist.id;
@@ -3145,6 +3158,7 @@
     if (desktopLayout.matches && event.code === "Space" && !event.defaultPrevented && !event.isComposing &&
         !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
         els.settingsOverlay.hidden && desktopTrackMenu.hidden && desktopPlaylistMenu.hidden &&
+        playlistSortMenu.hidden && playlistFilterMenu.hidden &&
         !document.querySelector("dialog[open]") &&
         !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) {
       event.preventDefault();
@@ -3156,6 +3170,7 @@
       event.preventDefault();
       return;
     }
+    if (event.key === "Escape" && (!playlistSortMenu.hidden || !playlistFilterMenu.hidden)) { closePlaylistToolbarMenus(); return; }
     if (event.key === "Escape" && !desktopPlaylistMenu.hidden) { closeDesktopPlaylistMenu(); return; }
     if (event.key === "Escape" && !desktopTrackMenu.hidden) { closeDesktopTrackMenu(); return; }
     if (event.key === "Escape" && !els.artworkViewer.hidden) { closeArtworkViewer(); return; }
@@ -3414,6 +3429,57 @@
   for (const button of document.querySelectorAll("[data-desktop-view]")) {
     button.addEventListener("click", () => setViewMode(button.dataset.desktopView));
   }
+  const playlistSortButton = $("#desktop-sort-playlists");
+  const playlistFilterButton = $("#desktop-filter-playlists");
+  const playlistSortMenu = $("#desktop-playlist-sort-menu");
+  const playlistFilterMenu = $("#desktop-playlist-filter-menu");
+
+  function closePlaylistToolbarMenus() {
+    playlistSortMenu.hidden = playlistFilterMenu.hidden = true;
+    playlistSortButton.setAttribute("aria-expanded", "false");
+    playlistFilterButton.setAttribute("aria-expanded", "false");
+  }
+
+  function togglePlaylistToolbarMenu(button, menu) {
+    const open = menu.hidden;
+    closePlaylistToolbarMenus();
+    if (!open) return;
+    const anchor = button.getBoundingClientRect();
+    positionDesktopMenu(menu, { clientX: anchor.left, clientY: anchor.bottom + 4 });
+    button.setAttribute("aria-expanded", "true");
+  }
+
+  function setDesktopPlaylistFilter(active) {
+    desktopPlaylistOrderOnly = active;
+    const label = active ? "Clear playlist filter" : "Filter playlists";
+    playlistFilterButton.classList.toggle("is-filtered", active);
+    playlistFilterButton.setAttribute("aria-label", label);
+    playlistFilterButton.title = label;
+    closePlaylistToolbarMenus();
+    desktopPlaylistRows = null;
+    updateDesktopNavigation();
+  }
+
+  playlistSortButton.addEventListener("click", () => togglePlaylistToolbarMenu(playlistSortButton, playlistSortMenu));
+  playlistFilterButton.addEventListener("click", () => {
+    if (desktopPlaylistOrderOnly) setDesktopPlaylistFilter(false);
+    else togglePlaylistToolbarMenu(playlistFilterButton, playlistFilterMenu);
+  });
+  $("#desktop-filter-playlist-order").addEventListener("click", () => setDesktopPlaylistFilter(true));
+  for (const option of playlistSortMenu.querySelectorAll("[data-playlist-sort]")) {
+    option.addEventListener("click", () => {
+      desktopPlaylistSortMode = option.dataset.playlistSort;
+      for (const item of playlistSortMenu.querySelectorAll("button")) item.setAttribute("aria-pressed", String(item === option));
+      playlistSortButton.title = `Sort playlists: ${option.textContent}`;
+      closePlaylistToolbarMenus();
+      desktopPlaylistRows = null;
+      updateDesktopNavigation();
+    });
+  }
+  document.addEventListener("pointerdown", event => {
+    if (!event.target.closest(".desktop-playlist-toolbar, .desktop-playlist-options")) closePlaylistToolbarMenus();
+  });
+
   $("#desktop-add-playlist").addEventListener("click", () => {
     if (state.viewMode !== "playlists") setViewMode("playlists");
     openNewPlaylist();
@@ -3430,6 +3496,7 @@
     });
   }
   desktopLayout.addEventListener("change", () => {
+    closePlaylistToolbarMenus();
     arrangeDesktopControls();
     if (state.current && !state.loadingTrack) setPlayerMetadata(state.current);
     updateTitleMarquee();
