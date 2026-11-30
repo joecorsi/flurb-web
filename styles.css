@@ -1251,7 +1251,8 @@ body.is-artwork-viewing .player-artwork-close-icon { display: block; }
   }
   /* WebKit uses opaque fixed content at the top edge to suppress its scroll blur. */
   .library-sticky {
-    inset: 0 0 auto;
+    inset: 0 0 auto 0;
+    grid-template-columns: minmax(0, 1fr);
     -webkit-backdrop-filter: none;
   }
   .track-list {
@@ -1272,7 +1273,7 @@ body.is-artwork-viewing .player-artwork-close-icon { display: block; }
 }
 
 
-.breadcrumb-row { display: flex; align-items: center; gap: var(--top-control-gap); }
+.breadcrumb-row { display: flex; min-width: 0; align-items: center; gap: var(--top-control-gap); }
 .breadcrumb-row .breadcrumbs { flex: 1 1 0; }
 .track-artwork-shell.playing-speaker .artwork-placeholder { color: #fff; }
 
