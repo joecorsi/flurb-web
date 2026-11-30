@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=desktop-track-menu-2">
+  <link rel="stylesheet" href="./styles.css?v=desktop-playlist-actions-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=desktop-track-menu-2" defer></script>
+  <script src="./app.js?v=desktop-playlist-actions-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -153,6 +153,31 @@
       <hr aria-hidden="true">
       <button type="button" id="desktop-remove-track"><i data-lucide="list-minus" aria-hidden="true"></i>Delete from Playlist</button>
     </div>
+    <div class="desktop-track-menu" id="desktop-playlist-menu" role="group" aria-label="Playlist actions" hidden>
+      <button type="button" id="desktop-edit-playlist"><i data-lucide="pencil" aria-hidden="true"></i>Edit Playlist…</button>
+      <hr class="desktop-order-option" aria-hidden="true">
+      <button type="button" class="desktop-order-option" id="desktop-playlist-order" aria-pressed="false"><i data-lucide="list-ordered" aria-hidden="true"></i><i data-lucide="check" aria-hidden="true"></i>Playlist Order</button>
+      <hr aria-hidden="true">
+      <button type="button" id="desktop-delete-playlist"><i data-lucide="trash-2" aria-hidden="true"></i>Delete Playlist</button>
+    </div>
+    <dialog class="desktop-playlist-dialog" id="desktop-playlist-dialog" aria-labelledby="desktop-playlist-dialog-title">
+      <form id="desktop-playlist-form">
+        <h2 id="desktop-playlist-dialog-title"></h2>
+        <p id="desktop-playlist-dialog-message"></p>
+        <div id="desktop-playlist-edit-fields" hidden>
+          <input id="desktop-playlist-name" aria-label="Playlist name" placeholder="Playlist name" required disabled>
+          <select id="desktop-playlist-rule" aria-label="Playlist tracks">
+            <option value="">Add manually</option>
+            <option value="hearted">Smart: Hearted tracks</option>
+            <option value="imported" hidden>Imported smart rule</option>
+          </select>
+        </div>
+        <footer>
+          <button type="button" id="desktop-playlist-cancel">Cancel</button>
+          <button type="submit" id="desktop-playlist-submit">Delete</button>
+        </footer>
+      </form>
+    </dialog>
     <audio id="audio" preload="metadata"></audio>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>

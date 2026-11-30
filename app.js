@@ -14,6 +14,10 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
+    "pencil": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 5M4 20l4-1 13-13a2 2 0 0 0-3-3L5 16l-1 4Z"/></svg>',
+    "list-ordered": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h11M10 12h11M10 18h11M3 5l2-1v5M3 9h4M3 14a2 2 0 0 1 4 0c0 2-4 3-4 5h4"/></svg>',
+    "check": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>',
+    "trash-2": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7"/></svg>',
     "cloud-status": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17a5 5 0 1 1 1.75-9.68A7 7 0 1 1 20 16"/><path class="cloud-check" d="m10 17 3 3 5-5"/></svg>',
     "chevron-down": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"></path></svg>",
     "clock-3": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16.5 12\"></polyline></svg>",
@@ -1546,7 +1550,8 @@
   function desktopTracks() {
     const context = playbackContext();
     const cutoff = state.viewMode === "recent" ? recentCutoff() : null;
-    const sort = desktopSort.get(activeScrollKey);
+    const playlistOrder = currentDesktopPlaylistOrder();
+    const sort = playlistOrder === true ? null : desktopSort.get(activeScrollKey);
     const cached = desktopTrackCache;
     if (cached?.catalog === state.catalog && cached.context === context && cached.cutoff === cutoff && cached.sort === sort) return cached.tracks;
     const query = els.search.value.trim().toLocaleLowerCase();
@@ -1560,6 +1565,9 @@
     } else tracks = visibleTracks().slice();
     if (query) tracks = tracks.filter(track =>
       [trackTitle(track), track.name, playerArtist(track), playerAlbum(track)].some(value => value.toLocaleLowerCase().includes(query)));
+    if (playlistOrder === false && !sort) tracks.sort((a, b) =>
+      compareTrackNames(artistName(a), artistName(b)) ||
+      compareTrackNames(playerAlbum(a), playerAlbum(b)) || albumTrackOrder(a, b));
     if (sort) tracks.sort((a,b) => {
       const left = desktopTrackValue(a, sort.field);
       const right = desktopTrackValue(b, sort.field);
@@ -1568,10 +1576,15 @@
     state.recentAlbumCache ??= buildRecentAlbums();
     const albums = new Map(state.recentAlbumCache.map(album => [album.path, album]));
     const groups = new Map();
+    let previousPath;
+    let run = 0;
     for (const track of tracks) {
       const path = recentAlbumPath(track);
-      if (!groups.has(path)) groups.set(path, { album: albums.get(path), tracks: [] });
-      groups.get(path).tracks.push(track);
+      if (path !== previousPath) run += 1;
+      previousPath = path;
+      const key = playlistOrder === true ? run : path;
+      if (!groups.has(key)) groups.set(key, { album: albums.get(path), tracks: [] });
+      groups.get(key).tracks.push(track);
     }
     const albumGroups = [...groups.values()];
     tracks = albumGroups.flatMap(group => group.tracks);
@@ -1720,6 +1733,10 @@
         button.addEventListener("click", () => {
           if (state.viewMode !== "playlists") setViewMode("playlists");
           selectPlaylistView(playlist.id);
+        });
+        button.addEventListener("contextmenu", event => {
+          event.preventDefault();
+          openDesktopPlaylistMenu(event, playlist);
         });
         enablePlaylistDrop(button, playlist);
         list.append(button);
@@ -1987,6 +2004,7 @@
   }
   function renderTracks(scrollSearch = true) {
     closeDesktopTrackMenu();
+    closeDesktopPlaylistMenu();
     updateTransport();
     updateViewTotals();
     setLibraryLoading(false);
@@ -2013,8 +2031,10 @@
     const query = els.search.value.trim().toLocaleLowerCase();
     if (desktopLayout.matches) {
       const tracks = desktopTracks();
-      const sort = desktopSort.get(activeScrollKey);
+      const ordered = currentDesktopPlaylistOrder() === true;
+      const sort = ordered ? null : desktopSort.get(activeScrollKey);
       for (const button of document.querySelectorAll("[data-track-sort]")) {
+        button.disabled = ordered;
         button.dataset.direction = sort?.field === button.dataset.trackSort ? String(sort.direction) : "";
       }
       if (!tracks.length) {
@@ -2183,16 +2203,21 @@
     desktopMenuTarget = null;
   }
 
+  function positionDesktopMenu(menu, event) {
+    menu.hidden = false;
+    const { width, height } = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(event.clientX, window.innerWidth - width - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(event.clientY, window.innerHeight - height - 4))}px`;
+  }
+
   function openDesktopTrackMenu(event, track) {
+    closeDesktopPlaylistMenu();
     const playlist = state.viewMode === "playlists"
       ? state.playlists.find(item => item.id === state.activePlaylistId && !item.smart_rule)
       : null;
     desktopMenuTarget = { track, playlist };
     desktopRemoveTrack.hidden = !playlist;
-    desktopTrackMenu.hidden = false;
-    const { width, height } = desktopTrackMenu.getBoundingClientRect();
-    desktopTrackMenu.style.left = `${Math.max(4, Math.min(event.clientX, window.innerWidth - width - 4))}px`;
-    desktopTrackMenu.style.top = `${Math.max(4, Math.min(event.clientY, window.innerHeight - height - 4))}px`;
+    positionDesktopMenu(desktopTrackMenu, event);
   }
 
   desktopShowAlbum.addEventListener("click", () => {
@@ -2201,9 +2226,15 @@
     showAlbumInLibrary(track);
   });
 
-  desktopRemoveTrack.addEventListener("click", async () => {
+  desktopRemoveTrack.addEventListener("click", () => {
     const { track, playlist } = desktopMenuTarget;
     closeDesktopTrackMenu();
+    openDesktopPlaylistDialog("Delete from Playlist?",
+      `Remove “${trackTitle(track)}” from “${playlist.name}”? The track will remain in your library.`,
+      "Delete", () => removeDesktopPlaylistTrack(track, playlist));
+  });
+
+  async function removeDesktopPlaylistTrack(track, playlist) {
     let removed = false;
     const saved = await editCloud(cache => {
       const current = cache.playlists.get(playlist.id);
@@ -2216,12 +2247,118 @@
       ];
     });
     if (saved && removed) toast(`Removed from ${playlist.name}`, "success");
+  }
+
+  const desktopPlaylistMenu = $("#desktop-playlist-menu");
+  const desktopPlaylistOrderButton = $("#desktop-playlist-order");
+  const desktopPlaylistDialog = $("#desktop-playlist-dialog");
+  const desktopPlaylistName = $("#desktop-playlist-name");
+  const desktopPlaylistRule = $("#desktop-playlist-rule");
+  let desktopPlaylistTarget;
+  let desktopPlaylistAction;
+
+  function desktopPlaylistOrderKey(playlist) {
+    return `flurb.playlistOrder.${JSON.stringify([state.cloud?.origin, state.cloud?.id, playlist.id])}`;
+  }
+
+  function desktopPlaylistOrder(playlist) {
+    if (playlist.smart_rule || playlist.manual_order == null) return null;
+    const saved = localStorage.getItem(desktopPlaylistOrderKey(playlist));
+    return saved === null ? Boolean(playlist.manual_order) : saved === "true";
+  }
+
+  function currentDesktopPlaylistOrder() {
+    const playlist = state.viewMode === "playlists"
+      ? state.playlists.find(item => item.id === state.activePlaylistId) : null;
+    return playlist ? desktopPlaylistOrder(playlist) : null;
+  }
+
+  function closeDesktopPlaylistMenu() {
+    desktopPlaylistMenu.hidden = true;
+    desktopPlaylistTarget = null;
+  }
+
+  function openDesktopPlaylistMenu(event, playlist) {
+    closeDesktopTrackMenu();
+    desktopPlaylistTarget = playlist;
+    const order = desktopPlaylistOrder(playlist);
+    for (const option of desktopPlaylistMenu.querySelectorAll(".desktop-order-option")) option.hidden = order === null;
+    desktopPlaylistOrderButton.setAttribute("aria-pressed", String(order === true));
+    positionDesktopMenu(desktopPlaylistMenu, event);
+  }
+
+  function openDesktopPlaylistDialog(title, message, submit, action, playlist = null) {
+    $("#desktop-playlist-dialog-title").textContent = title;
+    $("#desktop-playlist-dialog-message").textContent = message;
+    $("#desktop-playlist-edit-fields").hidden = !playlist;
+    desktopPlaylistName.disabled = !playlist;
+    desktopPlaylistName.value = playlist?.name || "";
+    desktopPlaylistRule.value = playlist?.smart_rule && playlist.smart_rule !== "hearted"
+      ? "imported" : playlist?.smart_rule || "";
+    $("#desktop-playlist-submit").textContent = submit;
+    desktopPlaylistAction = action;
+    desktopPlaylistDialog.showModal();
+    (playlist ? desktopPlaylistName : $("#desktop-playlist-cancel")).focus();
+  }
+
+  $("#desktop-playlist-cancel").addEventListener("click", () => desktopPlaylistDialog.close());
+  $("#desktop-playlist-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const name = desktopPlaylistName.value.trim();
+    if (!desktopPlaylistName.disabled && !name) return;
+    const action = desktopPlaylistAction;
+    desktopPlaylistDialog.close();
+    action(name, desktopPlaylistRule.value);
+  });
+
+  $("#desktop-edit-playlist").addEventListener("click", () => {
+    const playlist = desktopPlaylistTarget;
+    closeDesktopPlaylistMenu();
+    openDesktopPlaylistDialog("Edit playlist", "", "Save", (name, rule) => editCloud(cache => {
+      const current = cache.playlists.get(playlist.id);
+      if (!current) return [];
+      const smartRule = rule === "imported" ? current.smart_rule : rule || null;
+      if (current.name === name && (current.smart_rule || null) === smartRule) return [];
+      return [
+        { kind: "playlist", key: playlist.id, patch: { name, smart_rule: smartRule } },
+        playlistModified(playlist.id, appleTimestamp())
+      ];
+    }), playlist);
+  });
+
+  desktopPlaylistOrderButton.addEventListener("click", () => {
+    const playlist = desktopPlaylistTarget;
+    closeDesktopPlaylistMenu();
+    localStorage.setItem(desktopPlaylistOrderKey(playlist), String(!desktopPlaylistOrder(playlist)));
+    desktopTrackCache = null;
+    renderTracks(false);
+  });
+
+  $("#desktop-delete-playlist").addEventListener("click", () => {
+    const playlist = desktopPlaylistTarget;
+    closeDesktopPlaylistMenu();
+    openDesktopPlaylistDialog("Delete playlist?", `Delete “${playlist.name}”? Its tracks will remain in your library.`,
+      "Delete", async () => {
+        const active = state.activePlaylistId === playlist.id;
+        let deleted = false;
+        const saved = await editCloud(cache => {
+          if (!cache.playlists.has(playlist.id)) return [];
+          deleted = true;
+          return [
+            { kind: "playlist", key: playlist.id, patch: null },
+            { kind: "metadata", key: `playlist_modified_v1:${playlist.id}`, patch: null }
+          ];
+        });
+        if (saved && deleted && active && state.viewMode === "playlists" && !state.activePlaylistId) setViewMode("library");
+      });
   });
 
   document.addEventListener("pointerdown", event => {
     if (!desktopTrackMenu.contains(event.target)) closeDesktopTrackMenu();
+    if (!desktopPlaylistMenu.contains(event.target)) closeDesktopPlaylistMenu();
   });
   els.trackList.addEventListener("scroll", closeDesktopTrackMenu);
+  $(".desktop-playlists").addEventListener("scroll", closeDesktopPlaylistMenu);
 
   let playlistPickerTrack = null;
   let playlistPickerBusy = false;
@@ -3010,6 +3147,7 @@
       event.preventDefault();
       return;
     }
+    if (event.key === "Escape" && !desktopPlaylistMenu.hidden) { closeDesktopPlaylistMenu(); return; }
     if (event.key === "Escape" && !desktopTrackMenu.hidden) { closeDesktopTrackMenu(); return; }
     if (event.key === "Escape" && !els.artworkViewer.hidden) { closeArtworkViewer(); return; }
     if (event.key === "Escape" && !els.settingsOverlay.hidden) { closeSettings(); return; }

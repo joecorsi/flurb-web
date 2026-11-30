@@ -1674,8 +1674,52 @@ html { -webkit-tap-highlight-color: transparent; }
     border: 0;
     border-top: 1px solid #3c3c3e;
   }
+  .desktop-track-menu hr[hidden],
   .desktop-track-menu:has(#desktop-remove-track[hidden]) hr,
   .desktop-track-menu button[hidden] { display: none; }
+  #desktop-playlist-order[aria-pressed="true"] .lucide-list-ordered,
+  #desktop-playlist-order[aria-pressed="false"] .lucide-check { display: none; }
+  #desktop-playlist-order .lucide-check { color: var(--lime); }
+  #desktop-playlist-order[aria-pressed="true"]:is(:hover, :focus-visible) { background: #2e2e2e; }
+  .desktop-playlist-dialog {
+    width: min(430px, calc(100vw - 32px));
+    padding: 24px;
+    border: 1px solid #3c3c3e;
+    border-radius: 12px;
+    background: #1b1b1b;
+    color: #dcdcde;
+    box-shadow: 0 8px 24px #0007;
+    font: 400 13px/1.4 var(--sans);
+  }
+  .desktop-playlist-dialog::backdrop { background: #0009; }
+  .desktop-playlist-dialog h2 { margin: 0 0 16px; color: #fff; font-size: 16px; }
+  .desktop-playlist-dialog p { margin: 0; }
+  .desktop-playlist-dialog p:empty { display: none; }
+  #desktop-playlist-edit-fields:not([hidden]) { display: grid; gap: 12px; }
+  #desktop-playlist-edit-fields :is(input, select) {
+    width: 100%;
+    min-height: 30px;
+    padding: 4px 10px;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    background: #0f0f10;
+    color: inherit;
+    font: inherit;
+  }
+  .desktop-playlist-dialog footer { display: flex; justify-content: end; gap: 10px; margin-top: 24px; }
+  .desktop-playlist-dialog footer button {
+    min-width: 89px;
+    height: 24px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: #2e2e2e;
+    color: #fff;
+    font: 400 14px var(--sans);
+    cursor: default;
+  }
+  .desktop-playlist-dialog footer button[type="submit"] { background: var(--lime); }
+  .desktop-playlist-dialog footer button:is(:hover, :focus-visible) { filter: brightness(1.2); }
   .desktop-playlists::-webkit-scrollbar { display: none; }
   :is(.desktop-collection, .desktop-playlists) button {
     display: flex;
@@ -1694,6 +1738,8 @@ html { -webkit-tap-highlight-color: transparent; }
   .desktop-playlists button { height: 24px; min-height: 24px; padding-block: 3px; }
   :is(.desktop-collection, .desktop-playlists) button[aria-current="true"],
   .desktop-playlists button.is-drop-target { color: #fff; background: #333; border-radius: 6px; }
+  .desktop-collection button[data-desktop-view="favorites"] { color: var(--lime); }
+  .desktop-collection button[data-desktop-view="favorites"] svg { fill: currentColor; }
   :is(.desktop-collection, .desktop-playlists) button svg { flex: 0 0 16px; width: 16px; height: 16px; }
   .desktop-ordered-playlist {
     display: grid;
