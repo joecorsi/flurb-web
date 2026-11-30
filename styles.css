@@ -2022,9 +2022,36 @@ html { -webkit-tap-highlight-color: transparent; }
     touch-action: none;
     cursor: col-resize;
   }
-  .desktop-table-heading button { border: 0; color: inherit; background: none; text-align: left; cursor: default; }
-  .desktop-table-heading [data-direction="1"]::after { content: " ↑"; }
-  .desktop-table-heading [data-direction="-1"]::after { content: " ↓"; }
+  .desktop-table-heading button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+    text-align: left;
+    cursor: default;
+  }
+  .desktop-sort-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .desktop-sort-arrow { display: none; }
+  .desktop-table-heading button:is([data-direction="1"], [data-direction="-1"]) {
+    color: #eee;
+    font-weight: 700;
+  }
+  .desktop-table-heading button:is([data-direction="1"], [data-direction="-1"]):not([data-track-sort="number"]) {
+    padding-inline-end: 24px;
+  }
+  .desktop-table-heading :is([data-direction="1"], [data-direction="-1"]) .desktop-sort-arrow {
+    position: absolute;
+    inset-inline-end: 7px;
+    display: block;
+    width: 13px;
+    height: 13px;
+    stroke-width: 1.65;
+    pointer-events: none;
+  }
+  .desktop-table-heading [data-direction="1"] .desktop-sort-arrow { transform: rotate(180deg); }
   .track-rows .track-row { height: 25px; min-height: 25px; cursor: default; font-size: .79rem; }
   .track-row .track-artwork-shell { margin-inline: 10px; width: 32px; height: 32px; }
   .track-row .track-artwork-shell .artwork-placeholder { width: 16px; height: 16px; }

@@ -14,6 +14,7 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
+    "arrow-down": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m-7-7 7 7 7-7"/></svg>',
     "maximize-2": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/></svg>',
     "info": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg>',
     "plus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -1624,6 +1625,9 @@
   }
   const desktopLayout = window.matchMedia("(min-width: 700px) and (pointer: fine), (min-width: 700px) and (min-height: 700px)");
   const desktopSort = new Map();
+  function desktopHeaderSort() {
+    return desktopSort.get(activeScrollKey) || (isRecentlyAddedGrid() ? { field: "date", direction: -1 } : null);
+  }
   const desktopDate = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
   let desktopTrackCache;
   let desktopPlaylistRows;
@@ -2155,7 +2159,7 @@
     if (desktopLayout.matches) {
       const tracks = desktopTracks();
       const ordered = currentDesktopPlaylistOrder() === true;
-      const sort = ordered ? null : desktopSort.get(activeScrollKey);
+      const sort = ordered ? null : desktopHeaderSort();
       for (const button of document.querySelectorAll("[data-track-sort]")) {
         button.disabled = ordered;
         button.dataset.direction = sort?.field === button.dataset.trackSort ? String(sort.direction) : "";
@@ -3917,7 +3921,7 @@
   for (const button of document.querySelectorAll("[data-track-sort]")) {
     button.addEventListener("click", () => {
       const field = button.dataset.trackSort;
-      const previous = desktopSort.get(activeScrollKey);
+      const previous = desktopHeaderSort();
       const direction = previous?.field === field ? -previous.direction : field === "date" ? -1 : 1;
       desktopSort.set(activeScrollKey, { field, direction });
       state.displayLimit = 100;
