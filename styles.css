@@ -1503,7 +1503,8 @@ html { -webkit-tap-highlight-color: transparent; }
 
 .settings-sync-spinner { display: none; }
 .settings-button.is-syncing > :not(.settings-sync-spinner) { display: none; }
-.settings-button.is-syncing > .settings-sync-spinner {
+.settings-button.is-syncing > .settings-sync-spinner,
+.desktop-sync-status[data-phase="syncing"] > .settings-sync-spinner {
   display: block;
   width: 16px;
   height: 16px;
@@ -1587,7 +1588,7 @@ html { -webkit-tap-highlight-color: transparent; }
 #build-message-row[hidden] { display: none; }
 
 .table-sticky, .table-summary, .player-title-line { display: contents; }
-.desktop-sync-icon { display: none; }
+.desktop-sync-status { display: none; }
 .desktop-sidebar, .desktop-table-heading, .desktop-track-cell, .artwork-viewer-close { display: none; }
 
 @media (min-width: 700px) and (pointer: fine), (min-width: 700px) and (min-height: 700px) {
@@ -1625,6 +1626,9 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .desktop-sidebar button { cursor: default; }
   .desktop-nav-heading button { padding: 2px 6px; color: inherit; border: 0; background: none; cursor: default; }
+  .desktop-settings #settings-button { width: 28px; height: 28px; min-height: 0; }
+  .desktop-settings #settings-button > .lucide-settings { display: block; width: 17px; height: 17px; }
+  .desktop-settings #settings-button > .settings-sync-spinner { display: none; }
   .desktop-collection, .desktop-playlists { display: grid; align-content: start; }
   .desktop-playlists { min-height: 0; overflow: auto; scrollbar-width: none; }
   .desktop-playlists::-webkit-scrollbar { display: none; }
@@ -1698,19 +1702,17 @@ html { -webkit-tap-highlight-color: transparent; }
     background: #171717;
   }
   .table-summary .track-count { width: 100%; height: 100%; margin: 0; }
-  .table-summary #settings-button {
+  .desktop-sync-status {
     position: absolute;
     inset: 0 0 0 auto;
+    display: grid;
     width: 34px;
-    height: 100%;
-    min-height: 0;
+    place-items: center;
     color: #a0a0a2;
-    border: 0;
-    background: transparent;
   }
-  .table-summary #settings-button:hover:not(:disabled) { background: transparent; color: #fff; }
-  .table-summary .settings-button > .lucide-settings { display: none; }
-  .table-summary .settings-button:not(.is-syncing) > .desktop-sync-icon { display: block; width: 16px; height: 16px; }
+  .desktop-sync-status svg { width: 16px; height: 16px; }
+  .desktop-sync-status:not([data-phase="synced"]) .cloud-check { display: none; }
+  .desktop-sync-status[data-phase="syncing"] > svg { display: none; }
   .desktop-table-heading, .track-rows .track-row {
     display: grid !important;
     grid-template-columns: var(--desktop-columns);
@@ -1769,9 +1771,9 @@ html { -webkit-tap-highlight-color: transparent; }
     white-space: nowrap;
   }
   .desktop-table-heading [data-track-sort="number"] { justify-content: center; }
-  .desktop-track-number { text-align: center; }
-  .track-row .track-copy { display: flex; align-items: center; gap: 6px; }
-  .desktop-track-speaker { flex: none; display: grid; place-items: center; }
+  .desktop-track-number { position: relative; text-align: center; }
+  .track-row .track-copy { display: block; text-align: left; }
+  .desktop-track-speaker { position: absolute; inset: 0 12px 0 auto; display: grid; place-items: center; }
   .desktop-track-speaker[hidden] { display: none; }
   .desktop-track-speaker svg { width: 13px; height: 13px; }
   .track-row .track-name { font-size: .81rem; font-weight: 400; }

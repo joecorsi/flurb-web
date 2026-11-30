@@ -12,18 +12,18 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=desktop-summary-1">
+  <link rel="stylesheet" href="./styles.css?v=desktop-summary-2">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=desktop-summary-1" defer></script>
+  <script src="./app.js?v=desktop-summary-2" defer></script>
 </head>
 <body>
   <div class="app-shell">
     <aside class="desktop-sidebar" aria-label="Music navigation">
       <div class="desktop-search"></div>
-      <div class="desktop-nav-heading"><span>Collection</span></div>
+      <div class="desktop-nav-heading"><span>Collection</span><div class="desktop-settings"></div></div>
       <nav class="desktop-collection" aria-label="Collection">
         <button type="button" data-desktop-view="library"><i data-lucide="library" aria-hidden="true"></i>Library</button>
         <button type="button" data-desktop-view="favorites"><i data-lucide="heart" aria-hidden="true"></i>Favorites</button>
@@ -39,7 +39,7 @@
             <div class="search-box"><i class="search-icon" data-lucide="search" aria-hidden="true"></i><input id="search" type="search" placeholder="Search" aria-label="Search tracks and artists" disabled><button class="clear-search" id="clear-search" type="button" aria-label="Clear search" title="Clear search" disabled><i data-lucide="x" aria-hidden="true"></i></button></div>
           </div>
           <div class="action-row">
-            <button class="home-button settings-button" id="settings-button" type="button" aria-label="Settings" title="Settings"><i data-lucide="settings" aria-hidden="true"></i><i class="desktop-sync-icon" data-lucide="cloud-check" aria-hidden="true"></i><span class="settings-sync-spinner" aria-hidden="true"></span></button>
+            <button class="home-button settings-button" id="settings-button" type="button" aria-label="Settings" title="Settings"><i data-lucide="settings" aria-hidden="true"></i><span class="settings-sync-spinner" aria-hidden="true"></span></button>
             <div class="mode-picker">
             <button class="mode-select" id="view-button" type="button" aria-haspopup="menu" aria-controls="view-menu" aria-expanded="false"><span id="view-label">Recently added</span><i data-lucide="chevron-down" aria-hidden="true"></i></button>
             <div class="mode-menu" id="view-menu" role="menu" hidden>
@@ -60,6 +60,11 @@
           <div class="table-sticky">
             <div class="table-summary">
               <div class="track-count" id="track-count" hidden></div>
+              <span class="desktop-sync-status" id="desktop-sync-status" role="status">
+                <i data-lucide="cloud-status" aria-hidden="true"></i>
+                <span class="settings-sync-spinner" aria-hidden="true"></span>
+                <span class="sr-only" id="desktop-sync-label"></span>
+              </span>
             </div>
             <div class="desktop-table-heading">
               <span>Artwork</span>

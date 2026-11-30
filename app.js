@@ -14,7 +14,7 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
-    "cloud-check": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17a5 5 0 1 1 1.75-9.68A7 7 0 1 1 20 16"/><path d="m10 17 3 3 5-5"/></svg>',
+    "cloud-status": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17a5 5 0 1 1 1.75-9.68A7 7 0 1 1 20 16"/><path class="cloud-check" d="m10 17 3 3 5-5"/></svg>',
     "chevron-down": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"></path></svg>",
     "clock-3": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16.5 12\"></polyline></svg>",
     "disc-3": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M6 12c0-1.7.7-3.2 1.8-4.2\"></path><circle cx=\"12\" cy=\"12\" r=\"2\"></circle><path d=\"M18 12c0 1.7-.7 3.2-1.8 4.2\"></path></svg>",
@@ -1294,7 +1294,20 @@
     refreshCatalogView();
   }
 
+  const cloudStatusLabels = {
+    connecting: "Connecting to Turso",
+    syncing: "Syncing with Turso",
+    synced: "Synced with Turso",
+    pending: "Turso changes pending",
+    paused: "Turso sync paused",
+    offline: "Turso offline"
+  };
   function sendCloudStatus() {
+    const status = $("#desktop-sync-status");
+    const label = cloudStatusLabels[state.cloudPhase] || "Turso is not connected";
+    status.dataset.phase = state.cloudPhase;
+    status.title = label;
+    $("#desktop-sync-label").textContent = label;
     if (els.settingsOverlay.hidden) return;
     $("#settings-frame").contentWindow?.postMessage({
       type: "flurb-turso-status",
@@ -1718,7 +1731,7 @@
     const search = els.search.closest(".search-box");
     if (desktopLayout.matches) {
       $(".desktop-search").append(search);
-      $(".table-summary").append(els.settingsButton);
+      $(".desktop-settings").append(els.settingsButton);
       $(".player-track").append(els.nowAlbum);
     } else {
       $(".search-row").append(search);
@@ -2326,7 +2339,7 @@
       speaker.className = "desktop-track-speaker";
       speaker.hidden = !isPlaying;
       speaker.innerHTML = '<i data-lucide="volume-2" aria-hidden="true"></i>';
-      copy.prepend(speaker);
+      number.append(speaker);
       row.append(number, copy, actions,
         cell(formatTime(Number(track.duration))), cell(playerArtist(track)), cell(playerAlbum(track)),
         cell(desktopTrackDate(track)));
