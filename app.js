@@ -2300,12 +2300,22 @@
     positionDesktopMenu(desktopPlaylistMenu, event);
   }
 
+  function formatPlaylistDate(value) {
+    if (value == null || (typeof value === "string" && !value.trim())) return "Not recorded";
+    const date = new Date((Number(value) + APPLE_EPOCH_OFFSET) * 1000);
+    return Number.isFinite(date.getTime()) ? desktopDate.format(date) : "Not recorded";
+  }
+
   function openDesktopPlaylistDialog(title, message, submit, action, playlist = null) {
     $("#desktop-playlist-dialog-title").textContent = title;
     $("#desktop-playlist-dialog-message").textContent = message;
     $("#desktop-playlist-edit-fields").hidden = !playlist;
     desktopPlaylistName.disabled = !playlist;
     desktopPlaylistName.value = playlist?.name || "";
+    if (playlist) {
+      $("#desktop-playlist-created").textContent = formatPlaylistDate(playlist.created_at);
+      $("#desktop-playlist-modified").textContent = formatPlaylistDate(state.cloudSnapshot?.modified.get(playlist.id));
+    }
     desktopPlaylistRule.value = playlist?.smart_rule && playlist.smart_rule !== "hearted"
       ? "imported" : playlist?.smart_rule || "";
     $("#desktop-playlist-submit").textContent = submit;

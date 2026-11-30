@@ -1713,6 +1713,25 @@ html { -webkit-tap-highlight-color: transparent; }
   .desktop-playlist-dialog p { margin: 0; }
   .desktop-playlist-dialog p:empty { display: none; }
   #desktop-playlist-edit-fields:not([hidden]) { display: grid; gap: 12px; }
+  .playlist-edit-dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+  }
+  .playlist-edit-dates > div {
+    padding: 7px 10px;
+    border: 1px solid #343434;
+    border-radius: 7px;
+    background: #1c1c1e;
+  }
+  .playlist-edit-dates dt {
+    color: #97979b;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .playlist-edit-dates dd { margin: 2px 0 0; font-size: 12px; }
   #desktop-playlist-edit-fields :is(input, select) {
     width: 100%;
     min-height: 30px;

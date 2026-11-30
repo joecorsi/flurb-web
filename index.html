@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=desktop-playlist-toolbar-1">
+  <link rel="stylesheet" href="./styles.css?v=playlist-dates-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=desktop-playlist-toolbar-1" defer></script>
+  <script src="./app.js?v=playlist-dates-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -179,6 +179,10 @@
         <p id="desktop-playlist-dialog-message"></p>
         <div id="desktop-playlist-edit-fields" hidden>
           <input id="desktop-playlist-name" aria-label="Playlist name" placeholder="Playlist name" required disabled>
+          <dl class="playlist-edit-dates">
+            <div><dt>Created</dt><dd id="desktop-playlist-created"></dd></div>
+            <div><dt>Modified</dt><dd id="desktop-playlist-modified"></dd></div>
+          </dl>
           <select id="desktop-playlist-rule" aria-label="Playlist tracks">
             <option value="">Add manually</option>
             <option value="hearted">Smart: Hearted tracks</option>
