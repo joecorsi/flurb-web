@@ -244,7 +244,7 @@
     const selected = updateSelectedFolder();
     loadAccountDetails();
     if (!selected) listRootFolders();
-    else status(`${selected.name} selected`);
+    else status("");
     notifyPlayer("flurb-dropbox-session-changed");
   });
   window.addEventListener("storage", (event) => {
@@ -450,7 +450,6 @@
   if (token) {
     const selected = updateSelectedFolder();
     loadAccountDetails();
-    if (selected?.name) status(`${selected.name} selected`);
     const justConnected = new URLSearchParams(location.search).get("connected") === "1";
     if (justConnected) history.replaceState({}, document.title, location.pathname);
     if (!selected) listRootFolders();

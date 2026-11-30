@@ -1649,6 +1649,7 @@ html { -webkit-tap-highlight-color: transparent; }
     border-right: 1px solid #333;
     background: #171717;
   }
+  .desktop-sidebar > :not(.desktop-playlists) { flex: none; }
   .desktop-search .search-box { width: 100%; height: 36px; min-height: 36px; background: #252525; }
   .desktop-search .search-box input { font: 400 13px var(--sans); }
   .desktop-nav-heading {
@@ -1683,7 +1684,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .desktop-settings #settings-button > .lucide-settings { display: block; width: 17px; height: 17px; }
   .desktop-settings #settings-button > .settings-sync-spinner { display: none; }
   .desktop-collection, .desktop-playlists { display: grid; align-content: start; row-gap: 3px; }
-  .desktop-playlists { min-height: 0; overflow: auto; scrollbar-width: none; }
+  .desktop-playlists { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: none; }
   .desktop-track-menu:not([hidden]) {
     position: fixed;
     z-index: 30;
