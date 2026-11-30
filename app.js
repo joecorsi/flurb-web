@@ -1472,7 +1472,6 @@
     switch (field) {
       case "number": return Number(track.track_number) || 0;
       case "title": return trackTitle(track);
-      case "key": return track.initial_key || track.musical_key || track.key || "";
       case "duration": return Number(track.duration) || 0;
       case "artist": return playerArtist(track);
       case "album": return knownAlbumName(track) || "";
@@ -1501,7 +1500,18 @@
       const right = desktopTrackValue(b, sort.field);
       return sort.direction * (left === right ? 0 : typeof left === "number" ? left - right : compareTrackNames(left, right));
     });
-    desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks };
+    if (isRecentlyAddedGrid()) {
+      const albums = new Map(recentAlbums("").map(album => [album.path, album]));
+      const groups = new Map();
+      for (const track of tracks) {
+        const path = recentAlbumPath(track);
+        if (!groups.has(path)) groups.set(path, { album: albums.get(path), tracks: [] });
+        groups.get(path).tracks.push(track);
+      }
+      const albumGroups = [...groups.values()];
+      tracks = albumGroups.flatMap(group => group.tracks);
+      desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks, albumGroups };
+    } else desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks };
     return tracks;
   }
   function updateDesktopNavigation() {
@@ -1687,6 +1697,9 @@
       artist.textContent = album.unknownAlbum ? `Unknown Album · ${album.artist}` : album.artist;
       image._flurbArtworkCandidates = artworkCandidates(album);
     }
+    item.classList.toggle("desktop-album-artwork", desktopLayout.matches);
+    if (desktopLayout.matches) item.removeAttribute("role");
+    else item.setAttribute("role", "listitem");
     state.recentArtworkElements.set(album.path, image);
     image._flurbArtworkMissing();
     return item;
@@ -1788,6 +1801,7 @@
     if (!isLetterSearch) els.tableBody.style.removeProperty("--letter-search-space");
     const showAlbumGrid = !desktopLayout.matches && isRecentlyAddedGrid();
     els.trackList.classList.toggle("is-recent-albums", showAlbumGrid);
+    els.trackList.classList.toggle("is-desktop-recent", desktopLayout.matches && isRecentlyAddedGrid());
     els.emptyState.hidden = true;
     if (!state.cloud) {
       els.emptyState.hidden = false;
@@ -1809,15 +1823,28 @@
         els.emptyState.querySelector("p").textContent = query ? "No results" : "No tracks";
         return;
       }
+      const groups = desktopTrackCache.albumGroups;
       const appendTracks = (start) => {
         const fragment = document.createDocumentFragment();
-        tracks.slice(start, state.displayLimit).forEach((track, offset) =>
-          fragment.append(makeTrackRow(track, start + offset)));
+        if (groups) {
+          for (const { album, tracks } of groups.slice(start, state.displayLimit)) {
+            const group = document.createElement("div");
+            group.className = "desktop-album-group";
+            group.setAttribute("role", "group");
+            group.setAttribute("aria-label", album.name);
+            group.append(recentAlbumTile(album));
+            tracks.forEach((track, index) => group.append(makeTrackRow(track, index, true)));
+            fragment.append(group);
+          }
+        } else {
+          tracks.slice(start, state.displayLimit).forEach((track, offset) =>
+            fragment.append(makeTrackRow(track, start + offset)));
+        }
         renderLucideIcons(fragment);
         els.tableBody.append(fragment);
       };
       appendTracks(0);
-      observeMoreRows(tracks.length, appendTracks);
+      observeMoreRows(groups?.length ?? tracks.length, appendTracks);
       return;
     }
     if (showAlbumGrid) {
@@ -2028,7 +2055,7 @@
     });
     return row;
   }
-  function makeTrackRow(track, index) {
+  function makeTrackRow(track, index, grouped = false) {
     const row = document.createElement("div");
     row.setAttribute("role", "listitem");
     row.setAttribute("tabindex", "0");
@@ -2036,13 +2063,16 @@
     const isPlaying = isCurrent && !els.audio.paused && !els.audio.ended;
     row.dataset.trackId = track.id;
     row.className = `library-row track-row${isCurrent ? " is-playing" : ""}`;
+    row.classList.toggle("desktop-group-track", grouped);
     const artworkShell = document.createElement("span");
     artworkShell.className = "track-artwork-shell";
     const placeholder = document.createElement("i");
     placeholder.className = "artwork-placeholder";
     placeholder.setAttribute("data-lucide", isPlaying ? "volume-2" : "music-2");
     placeholder.setAttribute("aria-hidden", "true");
-    if (isPlaying) {
+    if (grouped) {
+      artworkShell.setAttribute("aria-hidden", "true");
+    } else if (isPlaying) {
       artworkShell.classList.add("playing-speaker");
       artworkShell.append(placeholder);
     } else {
@@ -2114,13 +2144,18 @@
         element.textContent = value;
         return element;
       };
-      row.append(artworkShell, cell(track.track_number || ""), copy, cell(desktopTrackValue(track, "key")),
+      row.append(artworkShell, cell(track.track_number || ""), copy,
         cell(formatTime(Number(track.duration))), cell(playerArtist(track)), cell(playerAlbum(track)),
         cell(Number.isFinite(date) ? desktopDate.format(new Date((date + APPLE_EPOCH_OFFSET) * 1000)) : ""), actions);
     } else row.append(artworkShell, copy, actions);
     updateTrackRowTitle(row, track);
     row.addEventListener(desktopLayout.matches ? "dblclick" : "click", (event) => {
       if (!event.target.closest("button")) playTrack(track);
+    });
+    if (desktopLayout.matches) row.addEventListener("contextmenu", (event) => {
+      if (event.target.closest("button")) return;
+      event.preventDefault();
+      more.click();
     });
     row.addEventListener("keydown", (event) => {
       if ((event.key === "Enter" || event.key === " ") && event.target === row) {
@@ -2140,6 +2175,7 @@
       const selected = track.id === current;
       const playing = selected && !els.audio.paused && !els.audio.ended;
       row.classList.toggle("is-playing", selected);
+      if (row.classList.contains("desktop-group-track")) continue;
       const shell = row.querySelector(".track-artwork-shell");
       if (shell.classList.contains("playing-speaker") === playing) continue;
       const oldImage = shell.querySelector("img");

@@ -1647,7 +1647,6 @@ html { -webkit-tap-highlight-color: transparent; }
 
   .app-shell > main { grid-area: library; min-width: 0; min-height: 0; overflow: hidden; }
   .library {
-    --desktop-columns: 56px 32px minmax(100px, 2fr) 40px 52px minmax(90px, 1.4fr) minmax(90px, 1.3fr) minmax(112px, .9fr) 84px;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -1657,10 +1656,20 @@ html { -webkit-tap-highlight-color: transparent; }
     background: #1e1e1f;
   }
   .library-sticky, .library-sticky .search-row, .library-sticky .action-row { display: none; }
-  .track-list { position: relative; inset: auto; flex: 1; min-height: 0; padding: 0 0 12px; overflow: auto; }
+  .track-list {
+    --desktop-art-width: 56px;
+    --desktop-columns: var(--desktop-art-width) 36px minmax(105px, 2fr) 54px minmax(100px, 1.4fr) minmax(100px, 1.3fr) minmax(122px, 1fr) 50px;
+    position: relative;
+    inset: auto;
+    flex: 1;
+    min-height: 0;
+    padding: 0 0 12px;
+    overflow: auto;
+  }
+  .track-list.is-desktop-recent { --desktop-art-width: 112px; }
   .track-count { margin: 0; background: #171717; }
-  .desktop-table-heading, .track-rows > .track-row {
-    display: grid;
+  .desktop-table-heading, .track-rows .track-row {
+    display: grid !important;
     grid-template-columns: var(--desktop-columns);
     align-items: center;
     min-width: 680px;
@@ -1680,7 +1689,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .desktop-table-heading button { border: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
   .desktop-table-heading [data-direction="1"]::after { content: " ↑"; }
   .desktop-table-heading [data-direction="-1"]::after { content: " ↓"; }
-  .track-rows > .track-row { height: 38px; min-height: 38px; cursor: default; font-size: .79rem; }
+  .track-rows .track-row { height: 38px; min-height: 38px; cursor: default; font-size: .79rem; }
   .track-row .track-artwork-shell { margin-inline: 10px; width: 32px; height: 32px; }
   .track-row .track-artwork-shell .artwork-placeholder { width: 16px; height: 16px; }
   .track-row .track-meta { display: none; }
@@ -1694,6 +1703,27 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .track-row .track-name { font-size: .81rem; }
   .track-row .track-actions { justify-content: end; }
+  .track-row .track-more { display: none !important; }
+  .track-row .track-overflow { width: 0; }
+  .desktop-album-group {
+    position: relative;
+    min-width: 680px;
+    min-height: var(--desktop-art-width);
+    background: var(--row-first);
+  }
+  .desktop-album-group > .track-row:nth-child(even) { --row-fill: var(--row-first); }
+  .desktop-album-group > .track-row:nth-child(odd) { --row-fill: var(--row-alternate); }
+  .desktop-album-artwork {
+    position: absolute;
+    z-index: 1;
+    top: 8px;
+    left: 8px;
+    width: calc(var(--desktop-art-width) - 16px);
+    aspect-ratio: 1;
+  }
+  .desktop-album-artwork .recent-album-cover { height: 100%; }
+  .desktop-group-track .track-artwork-shell { visibility: hidden; }
+
   .track-row .track-actions .icon-button { width: 28px; height: 28px; }
   .track-row .track-actions .icon-button svg { width: 15px; height: 15px; }
 
