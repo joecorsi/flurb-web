@@ -368,12 +368,6 @@
     const enabled = localStorage.getItem(offlinePreference) !== "on";
     localStorage.setItem(offlinePreference, enabled ? "on" : "off");
     renderOfflineAudio();
-    if (!enabled && window.parent === window) {
-      window.FlurbOfflineAudio.keep(new Set()).catch(() => {
-        offlineStatus.textContent = "Flurb couldn’t remove the saved files.";
-        offlineStatus.classList.add("is-error");
-      });
-    }
     notifyPlayer("flurb-offline-audio-changed");
   });
   window.addEventListener("message", (event) => {

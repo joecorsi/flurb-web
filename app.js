@@ -1070,6 +1070,8 @@
   let offlineSaved = new Set();
   let offlineRetryAt = Infinity;
   let offlineStatus = { phase: "off", saved: 0, total: 0 };
+  const offlinePlayerProgress = $("#offline-player-progress");
+  const offlinePlayerBar = $("#offline-player-bar");
   const offlineMimeTypes = {
     aac: "audio/aac", aif: "audio/aiff", aiff: "audio/aiff", alac: "audio/mp4",
     flac: "audio/flac", m4a: "audio/mp4", mp3: "audio/mpeg", mp4: "audio/mp4",
@@ -1106,6 +1108,9 @@
   }
   function setOfflineStatus(phase, total, track) {
     offlineStatus = { phase, saved: offlineSaved.size, total, title: track ? trackTitle(track) : "" };
+    offlinePlayerBar.max = total || 1;
+    offlinePlayerBar.value = offlineStatus.saved;
+    offlinePlayerProgress.hidden = phase !== "downloading" || !total;
     sendOfflineStatus();
   }
   function configureOfflineAudio() {
@@ -1125,6 +1130,7 @@
         previous.online === online && previous.tracks.size === tracks.size &&
         [...tracks.keys()].every((key) => previous.tracks.has(key)) && Date.now() < offlineRetryAt) return;
     offlinePlan = { enabled, connected, waiting, tracks, online };
+    if (!enabled || !connected || !online || !tracks.size) offlinePlayerProgress.hidden = true;
     if (offlineDownload && (!tracks.has(offlineDownload.key) || !offlinePlan.online)) offlineDownload.controller.abort();
     for (const key of offlineSaved) {
       if (!tracks.has(key)) {
@@ -1143,14 +1149,17 @@
         handled = offlinePlan;
         const { enabled, connected, waiting, tracks, online } = handled;
         offlineRetryAt = Infinity;
-        if (waiting) { setOfflineStatus("waiting", 0); continue; }
+        if (!enabled || !connected || waiting) {
+          setOfflineStatus(!enabled ? "off" : waiting ? "waiting" : "connect", 0);
+          continue;
+        }
         try {
           const saved = await FlurbOfflineAudio.keep(tracks);
           if (handled !== offlinePlan) continue;
           offlineSaved = saved;
           updateSavedIcons();
-          let phase = !enabled ? "off" : !connected ? "connect" : !online && saved.size < tracks.size ? "offline" : "ready";
-          if (enabled && connected && online) {
+          let phase = !online && saved.size < tracks.size ? "offline" : "ready";
+          if (online) {
             for (const [key, track] of tracks) {
               if (handled !== offlinePlan) break;
               if (saved.has(key)) continue;

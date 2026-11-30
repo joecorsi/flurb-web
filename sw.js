@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "flurb-shell-v67";
+const CACHE = "flurb-shell-v68";
 const FILES = [
   "./index.html", "./settings.html", "./app.js", "./settings.js", "./turso-sync.js",
   "./artwork-cache.js", "./visualizer.js", "./offline-audio.js", "./playback-queue.js", "./styles.css",

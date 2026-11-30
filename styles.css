@@ -1583,6 +1583,27 @@ html { -webkit-tap-highlight-color: transparent; }
 .settings-switch[aria-checked="true"] > span { background: var(--lime); }
 .settings-switch[aria-checked="true"] > span::before { transform: translateX(16px); }
 .artwork-expand { display: none; }
+/* The mobile download indicator sits above the controls without taking up layout space. */
+.offline-player-progress {
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  pointer-events: none;
+}
+.offline-player-progress[hidden] { display: none; }
+.offline-player-progress progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  border: 0;
+  background: #41354b;
+  color: var(--lime);
+  accent-color: var(--lime);
+}
+.offline-player-progress progress::-webkit-progress-bar { background: #41354b; }
+.offline-player-progress progress::-webkit-progress-value { background: var(--lime); }
+.offline-player-progress progress::-moz-progress-bar { background: var(--lime); }
 .settings-offline-description { margin: .75rem 0 0; color: #bcbcbc; font-size: .82rem; }
 .settings-offline-progress {
   display: grid;
@@ -1627,6 +1648,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .desktop-sidebar, .desktop-track-menu, .desktop-table-heading, .desktop-track-cell, .artwork-viewer-close { display: none; }
 
 @media (min-width: 700px) and (pointer: fine), (min-width: 700px) and (min-height: 700px) {
+  .offline-player-progress { display: none; }
   .player-page .app-shell {
     display: grid;
     grid-template-columns: clamp(176px, 17vw, 246px) minmax(0, 1fr);
