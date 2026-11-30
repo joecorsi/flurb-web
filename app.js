@@ -581,7 +581,7 @@
     }
     return clean.subarray(0, length);
   }
-  function extractId3Artwork(buffer) {
+  function* id3Frames(buffer) {
     let bytes = new Uint8Array(buffer);
     if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return null;
     const version = bytes[3];
@@ -623,6 +623,12 @@
       if (version === 4 && (frameFlags & 0x40)) payload = payload.subarray(1);
       if (version === 4 && (frameFlags & 0x01)) payload = payload.subarray(4);
       if (version === 4 && (bytes[offset + 9] & 0x02)) payload = removeId3Unsynchronization(payload);
+      yield { frameId, payload, version };
+      offset += headerSize + frameSize;
+    }
+  }
+  function extractId3Artwork(buffer) {
+    for (const { frameId, payload, version } of id3Frames(buffer)) {
       if (frameId === (version === 2 ? "PIC" : "APIC") && payload.length > 5) {
         const encoding = payload[0];
         let imageStart;
@@ -641,7 +647,6 @@
           return new Blob([payload.subarray(imageStart)], { type: mime });
         }
       }
-      offset += headerSize + frameSize;
     }
     return null;
   }
@@ -786,12 +791,12 @@
     if (!mime.startsWith("image/") || imageEnd <= imageStart || imageEnd > data.byteLength) return null;
     return { type: data.getUint32(0), cover: new Blob([bytes.subarray(imageStart, imageEnd)], { type: mime }) };
   }
-  function artworkRangeReader(track, path, onRevision) {
+  function artworkRangeReader(track, path, onRevision, signal) {
     let start = 0;
     let bytes = new Uint8Array();
     return async (offset, length) => {
       if (offset < start || offset + length > start + bytes.length) {
-        const response = await fetchTrackFile(track, `bytes=${offset}-${offset + Math.max(length, ARTWORK_HEADER_BYTES) - 1}`, false, path);
+        const response = await fetchTrackFile(track, `bytes=${offset}-${offset + Math.max(length, ARTWORK_HEADER_BYTES) - 1}`, false, path, signal);
         onRevision(artworkRevision(response));
         bytes = new Uint8Array(await response.arrayBuffer());
         start = response.status === 206 ? offset : 0;
@@ -820,9 +825,8 @@
     }
     return alternate;
   }
-  async function readM4aArtwork(track, path, onRevision) {
-    const read = artworkRangeReader(track, path, onRevision);
-    async function findBox(type, start, end = Infinity) {
+  function m4aBoxFinder(read) {
+    return async function findBox(type, start, end = Infinity) {
       for (let offset = start, count = 0; offset + 8 <= end && count < 1024; count += 1) {
         const bytes = await read(offset, 16);
         if (bytes.length < 8) return null;
@@ -840,14 +844,21 @@
         offset = next;
       }
       return null;
-    }
+    };
+  }
+  async function m4aMetadataList(findBox) {
     const movie = await findBox("moov", 0);
     if (!movie) return null;
     const userData = await findBox("udta", movie.start, movie.end);
     const metadata = (userData && await findBox("meta", userData.start, userData.end)) ||
       await findBox("meta", movie.start, movie.end);
     if (!metadata) return null;
-    const list = await findBox("ilst", metadata.start + 4, metadata.end);
+    return findBox("ilst", metadata.start + 4, metadata.end);
+  }
+  async function readM4aArtwork(track, path, onRevision) {
+    const read = artworkRangeReader(track, path, onRevision);
+    const findBox = m4aBoxFinder(read);
+    const list = await m4aMetadataList(findBox);
     if (!list) return null;
     const cover = await findBox("covr", list.start, list.end);
     if (!cover) return null;
@@ -2242,11 +2253,117 @@
   const trackInfoSave = $("#track-info-save");
   const trackInfoCancel = $("#track-info-cancel");
   const trackInfoError = $("#track-info-error");
+  const sourceTagLimit = 16 * 1024 * 1024;
+
+  function decodeId3Text(payload, offset = 1) {
+    const encoding = ["iso-8859-1", "utf-16le", "utf-16be", "utf-8"][payload[0]];
+    if (!encoding) return "";
+    const bytes = payload.subarray(offset);
+    const bigEndian = payload[0] === 1 && (bytes[0] === 0xfe && bytes[1] === 0xff ||
+      payload[4] === 0xfe && payload[5] === 0xff && offset > 1 &&
+      !(bytes[0] === 0xff && bytes[1] === 0xfe));
+    return new TextDecoder(bigEndian ? "utf-16be" : encoding).decode(bytes).replace(/^\uFEFF|\0+$/g, "").trim();
+  }
+
+  async function readMp3SourceTags(read) {
+    const header = await read(0, 10);
+    const end = id3TagEnd(header);
+    if (!end || end > sourceTagLimit) return {};
+    const tags = {};
+    for (const { frameId, payload } of id3Frames(await read(0, end))) {
+      if (frameId === "TCOM" || frameId === "TCM") tags.composer ||= decodeId3Text(payload);
+      if (frameId === "TRCK" || frameId === "TRK") tags.track_total ||= decodeId3Text(payload).split("/")[1];
+      if (frameId === "COMM" || frameId === "COM") {
+        tags.comment ||= decodeId3Text(payload, descriptionEnd(payload, 4, payload[0]));
+      }
+    }
+    return tags;
+  }
+
+  async function readFlacSourceTags(read) {
+    const decoder = new TextDecoder();
+    if (decoder.decode(await read(0, 4)) !== "fLaC") return {};
+    for (let offset = 4, blocks = 0; blocks < 128; blocks += 1) {
+      const header = await read(offset, 4);
+      if (header.length !== 4) break;
+      const [flags, high, middle, low] = header;
+      const size = (high << 16) | (middle << 8) | low;
+      if ((flags & 0x7f) === 4) {
+        const bytes = await read(offset + 4, size);
+        if (bytes.length < 8) break;
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let cursor = 4 + view.getUint32(0, true);
+        if (cursor + 4 > bytes.length) break;
+        const count = view.getUint32(cursor, true);
+        cursor += 4;
+        const tags = {};
+        for (let index = 0; index < count && cursor + 4 <= bytes.length; index += 1) {
+          const length = view.getUint32(cursor, true);
+          cursor += 4;
+          if (cursor + length > bytes.length) break;
+          const entry = decoder.decode(bytes.subarray(cursor, cursor + length));
+          cursor += length;
+          const divider = entry.indexOf("=");
+          if (divider < 0) continue;
+          const key = entry.slice(0, divider).toUpperCase();
+          const value = entry.slice(divider + 1);
+          if (key === "COMPOSER") tags.composer ||= value;
+          if (key === "COMMENT" || key === "DESCRIPTION") tags.comment ||= value;
+          if (key === "TRACKTOTAL" || key === "TOTALTRACKS") tags.track_total ||= value;
+          if (key === "TRACKNUMBER") tags.track_total ||= value.split("/")[1];
+        }
+        return tags;
+      }
+      if (flags & 0x80) break;
+      offset += size + 4;
+    }
+    return {};
+  }
+
+  async function readM4aSourceTags(read) {
+    const findBox = m4aBoxFinder(read);
+    const list = await m4aMetadataList(findBox);
+    if (!list) return {};
+    const tags = {};
+    for (const [atom, key] of [["©wrt", "composer"], ["trkn", "track_total"], ["©cmt", "comment"]]) {
+      const item = await findBox(atom, list.start, list.end);
+      const data = item && await findBox("data", item.start, item.end);
+      const length = data ? data.end - data.start - 8 : 0;
+      if (length <= 0 || length > 65536) continue;
+      const bytes = await read(data.start + 8, length);
+      if (key === "track_total") {
+        if (bytes.length >= 6) tags[key] = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(4);
+      } else tags[key] = new TextDecoder().decode(bytes).replace(/\0+$/, "").trim();
+    }
+    return tags;
+  }
+
+  async function loadSourceTagFields(target) {
+    const { track, controller } = target;
+    const extension = track.path.split(".").at(-1).toLowerCase();
+    const parse = { mp3: readMp3SourceTags, flac: readFlacSourceTags, m4a: readM4aSourceTags }[extension];
+    if (!parse) return;
+    const localKey = offlineTrackKey(track);
+    const blob = localKey && await FlurbOfflineAudio.get(localKey).catch(() => null);
+    if (controller.signal.aborted || (!blob && (!state.token || !state.libraryFolder || !navigator.onLine))) return;
+    const read = blob
+      ? async (offset, size) => new Uint8Array(await blob.slice(offset, offset + size).arrayBuffer())
+      : artworkRangeReader(track, dropboxTrackPath(track), () => {}, controller.signal);
+    const values = await parse(read);
+    if (!trackInfo.open || trackInfoTarget !== target || controller.signal.aborted) return;
+    for (const [key, , type] of catalogInfoFields) {
+      if (type !== "source") continue;
+      const input = trackInfoForm.elements.namedItem(key);
+      if (!input.value && values[key]) input.value = values[key];
+    }
+  }
+
   const catalogInfoFields = [
     ["title", "Title"], ["artist", "Artist"], ["album", "Album"], ["album_artist", "Album artist"],
-    ["genre", "Genre"], ["year", "Year", "number"], ["track_number", "Track number", "number"],
+    ["composer", "Composer", "source"], ["genre", "Genre"], ["year", "Year", "number"],
+    ["track_number", "Track number", "number"], ["track_total", "Track total", "source"],
     ["disc_number", "Disc number", "number"], ["disc_total", "Disc total", "number"],
-    ["compilation", "Compilation", "checkbox"]
+    ["compilation", "Compilation", "checkbox"], ["comment", "Comment", "source"]
   ];
   let trackInfoTarget;
   let trackInfoSaving = false;
@@ -2261,7 +2378,7 @@
 
   function openTrackInfo(track) {
     if (!track || trackInfo.open) return false;
-    trackInfoTarget = { track, config: state.cloud };
+    trackInfoTarget = { track, config: state.cloud, controller: new AbortController() };
     trackInfoError.textContent = "";
     trackInfoFields.replaceChildren();
     for (const [key, label, type = "text"] of catalogInfoFields) {
@@ -2271,7 +2388,12 @@
       const input = document.createElement("input");
       input.id = caption.htmlFor;
       input.name = key;
-      input.type = type;
+      input.type = type === "source" ? "text" : type;
+      if (type === "source") {
+        input.readOnly = true;
+        input.placeholder = "Not recorded";
+        input.title = "Read from the audio file";
+      }
       if (type === "number") {
         input.min = "1";
         input.max = "2147483647";
@@ -2301,6 +2423,7 @@
     queueTrackArtwork(track, true);
     trackInfoSave.disabled = true;
     trackInfo.showModal();
+    loadSourceTagFields(trackInfoTarget).catch(() => {});
     trackInfoFields.querySelector("input").focus();
     return true;
   }
@@ -2309,6 +2432,7 @@
     const { track } = trackInfoTarget;
     const patch = {};
     for (const [key, , type] of catalogInfoFields) {
+      if (type === "source") continue;
       const input = trackInfoForm.elements.namedItem(key);
       const value = type === "checkbox" ? Number(input.checked)
         : type === "number" ? (input.value === "" ? null : input.valueAsNumber) : input.value.trim();
@@ -2323,6 +2447,9 @@
     trackInfoSave.disabled = !trackInfoForm.checkValidity() || !Object.keys(trackInfoPatch()).length;
   });
   trackInfoCancel.addEventListener("click", () => trackInfo.close());
+  trackInfo.addEventListener("close", () => {
+    if (!trackInfo.open) trackInfoTarget.controller.abort();
+  });
   trackInfo.addEventListener("cancel", event => {
     if (trackInfoSaving) event.preventDefault();
   });
