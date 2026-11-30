@@ -14,7 +14,6 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
-    "audio-lines": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9v6m4-9v12m5-15v18m5-15v12m4-9v6"/></svg>',
     "maximize-2": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/></svg>',
     "info": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg>',
     "plus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -3525,7 +3524,6 @@
     if (event.key === "Escape" && !desktopTrackMenu.hidden) { closeDesktopTrackMenu(); return; }
     if (event.key === "Escape" && !els.artworkViewer.hidden) { closeArtworkViewer(); return; }
     if (event.key === "Escape" && !els.settingsOverlay.hidden) { closeSettings(); return; }
-    if (event.key === "Escape" && !visualizerPanel.hidden) { setVisualizer(false); visualizerToggle.focus(); return; }
     if (event.key === "Escape" && !els.viewMenu.hidden) {
       els.viewMenu.hidden = true;
       els.viewButton.setAttribute("aria-expanded", "false");
@@ -3844,43 +3842,7 @@
       catalogScroller().scrollTo({ top: 0, behavior: "instant" });
     });
   }
-  const visualizerToggle = $("#visualizer-toggle");
-  const visualizerPanel = $("#music-visualizer");
-  let showVisualizer;
-  function setVisualizer(enabled) {
-    visualizerPanel.hidden = !enabled;
-    visualizerToggle.setAttribute("aria-pressed", String(enabled));
-    els.trackList.inert = enabled;
-    if (enabled && !showVisualizer) showVisualizer = window.createFlurbVisualizer({
-      audio: els.audio,
-      canvas: $("#visualizer-canvas"),
-      loadAudio: async signal => {
-        const track = state.catalog.get(state.audioTrackId);
-        if (!track) throw new Error("No track to analyze");
-        const response = await fetchTrackFile(track, null, false, dropboxTrackPath(track), signal);
-        const limit = 32 * 1024 * 1024;
-        const reader = response.body.getReader();
-        const chunks = [];
-        let size = 0;
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          size += value.byteLength;
-          if (size > limit) {
-            await reader.cancel();
-            throw new Error("Audio file is too large to analyze");
-          }
-          chunks.push(value);
-        }
-        return new Blob(chunks, { type: response.headers.get("Content-Type") || "" });
-      },
-      unavailable: visible => { $("#visualizer-status").hidden = !visible; }
-    });
-    showVisualizer?.(enabled);
-  }
-  visualizerToggle.addEventListener("click", () => setVisualizer(visualizerPanel.hidden));
   desktopLayout.addEventListener("change", () => {
-    if (!desktopLayout.matches && !visualizerPanel.hidden) setVisualizer(false);
     closePlaylistToolbarMenus();
     arrangeDesktopControls();
     if (state.current && !state.loadingTrack) setPlayerMetadata(state.current);
