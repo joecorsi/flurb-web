@@ -1462,8 +1462,9 @@
   function usesMobileList() {
     return phoneLandscape.matches || window.matchMedia("(max-width: 699px)").matches;
   }
+  const desktopLayout = window.matchMedia("(min-width: 700px) and (pointer: fine), (min-width: 700px) and (min-height: 700px)");
   function catalogScroller() {
-    return usesMobileList() ? els.trackList : document.scrollingElement;
+    return usesMobileList() || desktopLayout.matches ? els.trackList : document.scrollingElement;
   }
   let activeScrollKey = null;
   let saveScrollTimer;
@@ -1993,7 +1994,8 @@
       document.querySelectorAll(".track-overflow-menu").forEach((other) => { if (other !== menu) other.hidden = true; });
       menu.hidden = !menu.hidden;
       menu.classList.remove("opens-up");
-      if (!menu.hidden && menu.getBoundingClientRect().bottom > Math.min(window.innerHeight, els.player.getBoundingClientRect().top)) {
+      if (!menu.hidden && menu.getBoundingClientRect().bottom > (desktopLayout.matches
+        ? els.trackList.getBoundingClientRect().bottom : Math.min(window.innerHeight, els.player.getBoundingClientRect().top))) {
         menu.classList.add("opens-up");
       }
     });
