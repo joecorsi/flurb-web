@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "flurb-shell-v73";
+const CACHE = "flurb-shell-v74";
 const FILES = [
   "./index.html", "./settings.html", "./app.js", "./settings.js", "./turso-sync.js",
   "./artwork-cache.js", "./visualizer.js", "./offline-audio.js", "./playback-queue.js", "./styles.css",
@@ -18,6 +18,9 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll([...shell.values()].map((url) => new Request(url, { cache: "reload" })));
+    // Activate a complete build even when an older player tab stays open.
+    // The page keeps running until its next navigation.
+    await self.skipWaiting();
   })());
 });
 
