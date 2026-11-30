@@ -661,8 +661,14 @@
     image.classList.remove("has-artwork");
     image.parentElement?.classList.remove("has-artwork");
   }
+  const decodedArtworkLinks = new Set();
+  function revokeArtworkLink(link) {
+    decodedArtworkLinks.delete(link);
+    URL.revokeObjectURL(link);
+  }
   function setArtworkImage(image, link, trackId) {
-    if (!image._flurbArtworkMissing) {
+    if (!image._flurbArtworkMissing || decodedArtworkLinks.has(link)) {
+      image._flurbArtworkPending = null;
       showArtworkImage(image, link, trackId);
       return;
     }
@@ -672,9 +678,9 @@
     const incoming = new Image();
     incoming.src = link;
     incoming.decode().then(() => {
-      if (image._flurbArtworkPending === pending && state.artworkLinks.get(trackId) === link) {
-        showArtworkImage(image, link, trackId);
-      }
+      if (state.artworkLinks.get(trackId) !== link) return;
+      decodedArtworkLinks.add(link);
+      if (image._flurbArtworkPending === pending) showArtworkImage(image, link, trackId);
     }).catch(() => {}).finally(() => {
       if (image._flurbArtworkPending === pending) image._flurbArtworkPending = null;
     });
@@ -940,7 +946,7 @@
     }
     if (state.viewerTrack?.id === track.id) updateViewerArtwork(state.viewerTrack);
     if (trackInfo.open && trackInfoTarget?.track.id === track.id) updateTrackInfoArtwork(track);
-    if (previous) URL.revokeObjectURL(previous);
+    if (previous) revokeArtworkLink(previous);
   }
   function artworkCacheKey(folder, path) {
     return JSON.stringify([folder.id, path]);
@@ -1279,7 +1285,7 @@
           Object.keys(track).some((field) => field !== "favorite" && old[field] !== track[field])) {
         if (old.path !== track.path) {
           const link = state.artworkLinks.get(track.id);
-          if (link) URL.revokeObjectURL(link);
+          if (link) revokeArtworkLink(link);
           state.artworkLinks.delete(track.id);
         }
         state.completedMetadata.delete(track.id);
@@ -3731,7 +3737,7 @@
     state.artworkRechecks.clear();
     state.recentArtworkPreload = null;
     for (const queued of state.artworkQueue.splice(0)) state.artworkLoading.delete(queued.id);
-    for (const link of state.artworkLinks.values()) URL.revokeObjectURL(link);
+    for (const link of state.artworkLinks.values()) revokeArtworkLink(link);
     state.artworkLinks.clear();
     recentAlbumTiles.clear();
     updatePlayerArtwork(state.current);
