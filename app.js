@@ -1955,7 +1955,12 @@
     const title = document.createElement("strong");
     const artist = document.createElement("span");
     fallback.append(title, artist);
-    button.append(image, fallback);
+    const expand = document.createElement("span");
+    expand.className = "artwork-expand";
+    expand.setAttribute("aria-hidden", "true");
+    expand.innerHTML = '<i data-lucide="maximize-2"></i>';
+    button.append(image, fallback, expand);
+    renderLucideIcons(expand);
     item.append(button);
     const tile = { item, button, image, title, artist, album: null };
     button.addEventListener("click", () => {
