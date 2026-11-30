@@ -2930,7 +2930,7 @@
       openDesktopTrackMenu(event, track);
     });
     row.addEventListener("keydown", (event) => {
-      if ((event.key === "Enter" || (!desktopLayout.matches && event.key === " ")) && event.target === row) {
+      if (!desktopLayout.matches && (event.key === "Enter" || event.key === " ") && event.target === row) {
         event.preventDefault();
         playTrack(track);
       }
@@ -3489,6 +3489,41 @@
       if (tappedTrack) { event.preventDefault(); event.stopImmediatePropagation(); }
     }
   }, true);
+  function desktopRowForTrack(track) {
+    desktopTracks();
+    const index = desktopTrackCache.albumGroups.findIndex(group => group.tracks.some(candidate => candidate.id === track.id));
+    if (index >= state.displayLimit) {
+      state.displayLimit = index + 1;
+      renderTracks(false);
+    }
+    return els.tableBody.querySelector(`.track-row[data-track-id="${CSS.escape(track.id)}"]`);
+  }
+
+  function selectedTableTrack() {
+    if (desktopSelectedTrack?.context === playbackContext()) return state.catalog.get(desktopSelectedTrack.id);
+    return null;
+  }
+
+  function moveTableSelection(direction) {
+    const tracks = desktopTracks();
+    const selected = selectedTableTrack();
+    const index = selected ? tracks.findIndex(track => track.id === selected.id) : -1;
+    const next = index < 0 ? (direction > 0 ? 0 : tracks.length - 1) : index + direction;
+    const track = tracks[next];
+    if (!track) return;
+    const row = desktopRowForTrack(track);
+    if (!row) return;
+    selectDesktopTrack(row, track);
+    row.focus({ preventScroll: true });
+    const scroller = els.tableScroll;
+    const viewport = scroller.getBoundingClientRect();
+    const bounds = row.getBoundingClientRect();
+    if (bounds.top < viewport.top) scroller.scrollTop += bounds.top - viewport.top;
+    else if (bounds.bottom > viewport.top + scroller.clientHeight) {
+      scroller.scrollTop += bounds.bottom - viewport.top - scroller.clientHeight;
+    }
+  }
+
   function jumpToPlayingTrack() {
     const track = state.current && state.catalog.get(state.current.id);
     if (!desktopLayout.matches || !track) return false;
@@ -3498,13 +3533,7 @@
         query: "", searchScroll: null, limit: 100 });
       history.pushState({ flurbView: captureView() }, "", location.href);
     }
-    desktopTracks();
-    const index = desktopTrackCache.albumGroups.findIndex(group => group.tracks.some(candidate => candidate.id === track.id));
-    if (index >= state.displayLimit) {
-      state.displayLimit = index + 1;
-      renderTracks(false);
-    }
-    const row = els.tableBody.querySelector(`.track-row[data-track-id="${CSS.escape(track.id)}"]`);
+    const row = desktopRowForTrack(track);
     if (!row) return false;
     const scroller = catalogScroller();
     const below = els.tableBody.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
@@ -3516,15 +3545,38 @@
     return true;
   }
   document.addEventListener("keydown", (event) => {
-    if (desktopLayout.matches && event.code === "Space" && !event.defaultPrevented && !event.isComposing &&
+    const desktopShortcut = desktopLayout.matches && !event.defaultPrevented && !event.isComposing &&
         !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
         els.settingsOverlay.hidden && desktopTrackMenu.hidden && desktopPlaylistMenu.hidden &&
         playlistSortMenu.hidden && playlistFilterMenu.hidden &&
         !document.querySelector("dialog[open]") &&
-        !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) {
+        !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"));
+    if (desktopShortcut && event.code === "Space") {
       event.preventDefault();
       if (!event.repeat) els.play.click();
       return;
+    }
+    if (desktopShortcut && els.artworkViewer.hidden) {
+      switch (event.key) {
+        case "ArrowUp":
+        case "ArrowDown":
+          event.preventDefault();
+          moveTableSelection(event.key === "ArrowUp" ? -1 : 1);
+          return;
+        case "ArrowLeft":
+        case "ArrowRight":
+          event.preventDefault();
+          if (!event.repeat) playNext(event.key === "ArrowLeft" ? -1 : 1);
+          return;
+        case "Enter": {
+          const track = selectedTableTrack();
+          if (track && !(event.target instanceof Element && event.target.closest("button, a, [role=separator]"))) {
+            event.preventDefault();
+            if (!event.repeat) playTrack(track);
+          }
+          break;
+        }
+      }
     }
     if (desktopLayout.matches && event.code === "KeyI" && (event.metaKey || event.ctrlKey) &&
         !event.altKey && !event.shiftKey && els.settingsOverlay.hidden && els.artworkViewer.hidden &&
