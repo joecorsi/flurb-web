@@ -1621,7 +1621,8 @@ html { -webkit-tap-highlight-color: transparent; }
     color: #a0a0a2;
     font-size: .78rem;
   }
-  .desktop-nav-heading button { padding: 2px 6px; color: inherit; border: 0; background: none; cursor: pointer; }
+  .desktop-sidebar button { cursor: default; }
+  .desktop-nav-heading button { padding: 2px 6px; color: inherit; border: 0; background: none; cursor: default; }
   .desktop-nav-heading #settings-button { width: 28px; height: 28px; min-height: 0; }
   .desktop-nav-heading #settings-button svg { width: 17px; height: 17px; }
   .desktop-collection, .desktop-playlists { display: grid; align-content: start; }
@@ -1639,7 +1640,7 @@ html { -webkit-tap-highlight-color: transparent; }
     color: #dedee0;
     font-size: .84rem;
     text-align: left;
-    cursor: pointer;
+    cursor: default;
   }
   :is(.desktop-collection, .desktop-playlists) button[aria-current="true"],
   .desktop-playlists button.is-drop-target { color: #fff; background: #333; border-radius: 6px; }
@@ -1670,9 +1671,9 @@ html { -webkit-tap-highlight-color: transparent; }
   .library-sticky, .library-sticky .search-row, .library-sticky .action-row { display: none; }
   .track-list {
     --desktop-art-width: 140px;
-    --desktop-date-width: 140px;
-    --desktop-track-columns: 36px var(--desktop-title-width, minmax(80px, 2fr)) 50px var(--desktop-duration-width, 55px) var(--desktop-artist-width, minmax(70px, 1.4fr)) var(--desktop-album-width, minmax(70px, 1.3fr)) var(--desktop-date-width);
-    --desktop-table-min: calc(var(--desktop-art-width) + 86px + var(--desktop-duration-width, 55px) + var(--desktop-title-width, 80px) + var(--desktop-artist-width, 70px) + var(--desktop-album-width, 70px) + var(--desktop-date-width));
+    --desktop-date-width: 142px;
+    --desktop-track-columns: 24px var(--desktop-title-width, minmax(80px, 2.2fr)) 50px var(--desktop-duration-width, 55px) var(--desktop-artist-width, minmax(70px, 1fr)) var(--desktop-album-width, minmax(70px, 1.14fr)) var(--desktop-date-width);
+    --desktop-table-min: calc(var(--desktop-art-width) + 74px + var(--desktop-duration-width, 55px) + var(--desktop-title-width, 80px) + var(--desktop-artist-width, 70px) + var(--desktop-album-width, 70px) + var(--desktop-date-width));
     --desktop-columns: var(--desktop-art-width) var(--desktop-track-columns);
     position: relative;
     inset: auto;
@@ -1762,6 +1763,7 @@ html { -webkit-tap-highlight-color: transparent; }
     width: auto;
     min-width: 0;
     grid-template-columns: var(--desktop-track-columns);
+    transition: none;
   }
   .track-rows .desktop-album-group > .track-row::before { content: none; }
   .desktop-table-heading .lucide-heart { display: block; width: 14px; height: 14px; margin-inline: auto; }
@@ -1776,7 +1778,12 @@ html { -webkit-tap-highlight-color: transparent; }
     aspect-ratio: 1;
   }
   .desktop-album-artwork .recent-album-cover { height: 100%; border-radius: 6px; }
-  .track-rows .desktop-album-group > .track-row[aria-current="true"] { --row-fill: #0a84ff; --row-fill: AccentColor; color: AccentColorText; border-radius: 5px; }
+  .track-rows .desktop-album-group > .track-row[aria-current="true"] { --row-fill: #0a84ff; color: #fff; }
+  @supports (color: -apple-system-selected-content-background) {
+    .track-rows .desktop-album-group > .track-row[aria-current="true"] {
+      --row-fill: -apple-system-selected-content-background;
+    }
+  }
   .track-rows .desktop-album-group > .track-row[aria-current="true"] .track-name { color: inherit; }
 
   .track-row .track-actions .icon-button { width: 24px; height: 24px; }

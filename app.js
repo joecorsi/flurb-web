@@ -1567,7 +1567,7 @@
   }
   const desktopColumnMinimum = { title: 80, duration: 55, artist: 70, album: 70 };
   const desktopColumnDonors = { title: ["artist", "album"], duration: ["artist", "album"],
-    artist: ["album", "title"], album: ["artist", "title"] };
+    artist: ["album", "title"] };
   const desktopColumnFields = Object.keys(desktopColumnMinimum);
   function applyDesktopWidths(widths, save = false) {
     for (const field of desktopColumnFields) {
@@ -1600,8 +1600,9 @@
   }
   function installDesktopColumnResize() {
     const handles = [...document.querySelectorAll("[data-resize-column]")];
-    const measure = () => Object.fromEntries(handles.map(handle =>
-      [handle.dataset.resizeColumn, handle.parentElement.getBoundingClientRect().width]));
+    const columns = [...document.querySelectorAll(".desktop-resizable-column")];
+    const measure = () => Object.fromEntries(columns.map(column =>
+      [column.querySelector("[data-track-sort]").dataset.trackSort, column.getBoundingClientRect().width]));
     let preferred;
     try {
       const saved = Object.fromEntries(desktopColumnFields.map(field =>
@@ -1635,7 +1636,7 @@
       });
       handle.addEventListener("pointermove", event => {
         if (drag?.id !== event.pointerId) return;
-        const delta = (event.clientX - drag.x) * (field === "album" ? -1 : 1);
+        const delta = event.clientX - drag.x;
         applyDesktopWidths(resizeDesktopColumn(drag.widths, field, delta));
       });
       handle.addEventListener("lostpointercapture", () => {
