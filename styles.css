@@ -1646,7 +1646,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .build-message { white-space: pre-wrap; }
 #build-message-row[hidden] { display: none; }
 
-.table-sticky, .table-summary, .player-title-line { display: contents; }
+.table-sticky, .table-summary, .desktop-column-viewport, .table-scroll, .player-title-line { display: contents; }
 .desktop-sync-status { display: none; }
 .desktop-sidebar, .desktop-track-menu, .desktop-table-heading, .desktop-track-cell, .artwork-viewer-close { display: none; }
 
@@ -1930,14 +1930,24 @@ html { -webkit-tap-highlight-color: transparent; }
     inset: auto;
     flex: 1;
     min-height: 0;
-    padding: 0 0 12px;
-    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
   }
-  .table-sticky {
+  .table-sticky { display: block; flex: none; background: #252526; }
+  .desktop-column-viewport {
     display: block;
-    position: sticky;
-    top: 0;
-    z-index: 3;
+    width: calc(100% - var(--desktop-scrollbar-width, 0px));
+    overflow: hidden;
+  }
+  .table-scroll {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding-bottom: 12px;
+    scrollbar-gutter: stable;
   }
   .table-summary {
     position: sticky;

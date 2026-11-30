@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=saved-selection-1">
+  <link rel="stylesheet" href="./styles.css?v=table-scroll-1">
   <script src="./turso-sync.js?v=sync-pipeline-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=2" defer></script>
-  <script src="./app.js?v=playlist-artwork-1" defer></script>
+  <script src="./app.js?v=table-scroll-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -75,19 +75,23 @@
                 <span class="sr-only" id="desktop-sync-label"></span>
               </span>
             </div>
-            <div class="desktop-table-heading">
-              <span>Artwork</span>
-              <button type="button" data-track-sort="number" aria-label="Sort by track number">#</button>
-              <div class="desktop-resizable-column"><button type="button" data-track-sort="title">Title</button><span class="desktop-column-handle" role="separator" tabindex="0" aria-label="Resize title column" aria-orientation="vertical" data-resize-column="title"></span></div>
-              <span aria-label="Favorite"><i data-lucide="heart" aria-hidden="true"></i></span>
-              <div class="desktop-resizable-column"><button type="button" data-track-sort="duration">Time</button><span class="desktop-column-handle" role="separator" tabindex="0" aria-label="Resize time column" aria-orientation="vertical" data-resize-column="duration"></span></div>
-              <div class="desktop-resizable-column"><button type="button" data-track-sort="artist">Artist</button><span class="desktop-column-handle" role="separator" tabindex="0" aria-label="Resize artist column" aria-orientation="vertical" data-resize-column="artist"></span></div>
-              <div class="desktop-resizable-column"><button type="button" data-track-sort="album">Album</button></div>
-              <button type="button" data-track-sort="date">Date added</button>
+            <div class="desktop-column-viewport">
+              <div class="desktop-table-heading">
+                <span>Artwork</span>
+                <button type="button" data-track-sort="number" aria-label="Sort by track number">#</button>
+                <div class="desktop-resizable-column"><button type="button" data-track-sort="title">Title</button><span class="desktop-column-handle" role="separator" tabindex="0" aria-label="Resize title column" aria-orientation="vertical" data-resize-column="title"></span></div>
+                <span aria-label="Favorite"><i data-lucide="heart" aria-hidden="true"></i></span>
+                <div class="desktop-resizable-column"><button type="button" data-track-sort="duration">Time</button><span class="desktop-column-handle" role="separator" tabindex="0" aria-label="Resize time column" aria-orientation="vertical" data-resize-column="duration"></span></div>
+                <div class="desktop-resizable-column"><button type="button" data-track-sort="artist">Artist</button><span class="desktop-column-handle" role="separator" tabindex="0" aria-label="Resize artist column" aria-orientation="vertical" data-resize-column="artist"></span></div>
+                <div class="desktop-resizable-column"><button type="button" data-track-sort="album">Album</button></div>
+                <button type="button" data-track-sort="date">Date added</button>
+              </div>
             </div>
           </div>
-          <div class="track-rows" id="table-body" role="list"></div>
-          <div class="empty-state" id="empty-state"><div class="empty-glyph" aria-hidden="true"><i id="empty-icon" data-lucide="disc-3"></i></div><p>No tracks</p><span></span><a class="empty-settings" id="settings-link" href="./settings.html">Open Settings</a></div>
+          <div class="table-scroll" id="table-scroll">
+            <div class="track-rows" id="table-body" role="list"></div>
+            <div class="empty-state" id="empty-state"><div class="empty-glyph" aria-hidden="true"><i id="empty-icon" data-lucide="disc-3"></i></div><p>No tracks</p><span></span><a class="empty-settings" id="settings-link" href="./settings.html">Open Settings</a></div>
+          </div>
         </div>
       </section>
     </main>

@@ -73,7 +73,7 @@
     viewButton: $("#view-button"), viewLabel: $("#view-label"), viewMenu: $("#view-menu"),
     recentOption: $('[data-view="recent"]'), recentCount: $("#recent-count"), favoritesOption: $('[data-view="favorites"]'), favoritesCount: $("#favorites-count"),
     playlistsOption: $('[data-view="playlists"]'), playlistsCount: $("#playlists-count"), libraryOption: $('[data-view="library"]'), libraryCount: $("#library-count"),
-    trackList: $("#track-list"), tableBody: $("#table-body"), emptyState: $("#empty-state"), trackCount: $("#track-count"), notice: $("#notice"), noticeMessage: $("#notice-message"),
+    trackList: $("#track-list"), tableScroll: $("#table-scroll"), tableBody: $("#table-body"), emptyState: $("#empty-state"), trackCount: $("#track-count"), notice: $("#notice"), noticeMessage: $("#notice-message"),
     player: $("#player"), play: $("#play-button"),
     previous: $("#previous-button"), next: $("#next-button"), shuffle: $("#shuffle-button"), repeat: $("#repeat-button"), progress: $("#progress"),
     elapsed: $("#elapsed-time"), duration: $("#duration-time"), nowTitle: $("#now-title"), nowAlbum: $("#now-album"), nowFavorite: $("#now-favorite"),
@@ -91,7 +91,7 @@
     tokenExpiresAt: Number(localStorage.getItem("flurb.dropbox.tokenExpiresAt") || 0),
     refreshPromise: null,
     libraryFolder: null,
-    viewMode: ["recent", "favorites", "playlists", "library"].includes(localStorage.getItem("flurb.dropbox.actionView")) ? localStorage.getItem("flurb.dropbox.actionView") : "recent",
+    viewMode: "recent",
     activePlaylistId: null,
     playlists: [],
     cloud: null,
@@ -360,7 +360,6 @@
     state.searchScroll = view.searchScroll;
     state.displayLimit = view.limit;
     els.search.value = view.query;
-    localStorage.setItem("flurb.dropbox.actionView", view.view);
     syncSearchState();
     refreshCatalogView(false, Number.isFinite(view.top) ? { top: view.top, limit: view.limit } : null);
     if (view.query && Number.isFinite(view.top)) scrollToSearchLetter(view.top);
@@ -456,7 +455,6 @@
     state.viewMode = view;
     state.activePlaylistId = null;
     state.folderHistory = [];
-    localStorage.setItem("flurb.dropbox.actionView", view);
     els.viewMenu.hidden = true;
     els.viewButton.setAttribute("aria-expanded", "false");
     history.replaceState({ flurbRootGuard: true }, "", location.href);
@@ -1037,7 +1035,7 @@
   function checkVisibleArtwork(force = false) {
     if (!state.token || !state.libraryFolder || !navigator.onLine || document.hidden) return;
     const ids = new Set([state.current?.id]);
-    const list = els.trackList.getBoundingClientRect();
+    const list = (desktopLayout.matches ? els.tableScroll : els.trackList).getBoundingClientRect();
     const collect = (image, id) => {
       const rect = image.getBoundingClientRect();
       if (rect.height && rect.bottom > Math.max(0, list.top) && rect.top < Math.min(window.innerHeight, list.bottom)) ids.add(id);
@@ -1715,13 +1713,20 @@
         [field, Number(localStorage.getItem(`flurb.desktopColumn.${field}`))]));
       if (desktopColumnFields.every(field => saved[field] >= desktopColumnMinimum[field] && Number.isFinite(saved[field]))) preferred = saved;
     } catch (_) {}
+    const headingViewport = $(".desktop-column-viewport");
+    const alignHeading = () => { headingViewport.scrollLeft = els.tableScroll.scrollLeft; };
+    els.tableScroll.addEventListener("scroll", alignHeading, { passive: true });
     if ("ResizeObserver" in window) new ResizeObserver(() => {
-      if (!preferred || !desktopLayout.matches) return;
+      if (!desktopLayout.matches) return;
+      const gutter = els.tableScroll.offsetWidth - els.tableScroll.clientWidth;
+      els.trackList.style.setProperty("--desktop-scrollbar-width", `${gutter}px`);
+      alignHeading();
+      if (!preferred) return;
       const headings = $(".desktop-table-heading");
       const fixed = [...headings.children].filter(cell => !cell.classList.contains("desktop-resizable-column"))
         .reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
       const floor = Object.values(desktopColumnMinimum).reduce((sum, value) => sum + value, 0);
-      const available = Math.max(floor, els.trackList.clientWidth - fixed);
+      const available = Math.max(floor, els.tableScroll.clientWidth - fixed);
       const total = desktopColumnFields.reduce((sum, field) => sum + preferred[field], 0);
       const widths = { ...preferred };
       if (total > available && total > floor) {
@@ -1730,7 +1735,7 @@
           (preferred[field] - desktopColumnMinimum[field]) * scale;
       } else widths.album += available - total;
       applyDesktopWidths(widths);
-    }).observe(els.trackList);
+    }).observe(els.tableScroll);
     for (const handle of handles) {
       const field = handle.dataset.resizeColumn;
       let drag;
@@ -1848,7 +1853,8 @@
     }
   }
   function catalogScroller() {
-    return usesMobileList() || desktopLayout.matches ? els.trackList : document.scrollingElement;
+    if (desktopLayout.matches) return els.tableScroll;
+    return usesMobileList() ? els.trackList : document.scrollingElement;
   }
   let activeScrollKey = null;
   let saveScrollTimer;
@@ -1878,6 +1884,7 @@
   }
   window.addEventListener("scroll", scheduleViewScrollSave, { passive: true });
   els.trackList.addEventListener("scroll", scheduleViewScrollSave, { passive: true });
+  els.tableScroll.addEventListener("scroll", scheduleViewScrollSave, { passive: true });
   window.addEventListener("pagehide", () => {
     saveViewScroll();
     saveSettingsScroll();
@@ -2709,7 +2716,7 @@
     if (!desktopTrackMenu.contains(event.target)) closeDesktopTrackMenu();
     if (!desktopPlaylistMenu.contains(event.target)) closeDesktopPlaylistMenu();
   });
-  els.trackList.addEventListener("scroll", closeDesktopTrackMenu);
+  els.tableScroll.addEventListener("scroll", closeDesktopTrackMenu);
   $(".desktop-playlists").addEventListener("scroll", closeDesktopPlaylistMenu);
 
   let playlistPickerTrack = null;
@@ -3500,11 +3507,10 @@
     const row = els.tableBody.querySelector(`.track-row[data-track-id="${CSS.escape(track.id)}"]`);
     if (!row) return false;
     const scroller = catalogScroller();
-    const header = $(".table-sticky");
     const below = els.tableBody.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
-    const extra = Math.max(0, scroller.clientHeight - header.offsetHeight - below);
+    const extra = Math.max(0, scroller.clientHeight - below);
     if (extra) els.tableBody.style.setProperty("--playing-jump-space", `${Math.ceil(extra)}px`);
-    const top = scroller.scrollTop + row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - header.offsetHeight;
+    const top = scroller.scrollTop + row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     scroller.scrollTo({ top, behavior: "instant" });
     selectDesktopTrack(row, track);
     return true;
