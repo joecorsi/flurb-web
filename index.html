@@ -12,12 +12,13 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=artwork-overlay-1">
+  <link rel="stylesheet" href="./styles.css?v=visualizer-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=artwork-overlay-1" defer></script>
+  <script src="./visualizer.js?v=1" defer></script>
+  <script src="./app.js?v=visualizer-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -85,10 +86,15 @@
           <div class="track-rows" id="table-body" role="list"></div>
           <div class="empty-state" id="empty-state"><div class="empty-glyph" aria-hidden="true"><i id="empty-icon" data-lucide="disc-3"></i></div><p>No tracks</p><span></span><a class="empty-settings" id="settings-link" href="./settings.html">Open Settings</a></div>
         </div>
+        <div class="music-visualizer" id="music-visualizer" hidden>
+          <canvas id="visualizer-canvas" width="160" aria-label="Pixelated music visualization" role="img"></canvas>
+          <span id="visualizer-status" role="status" hidden>Audio analysis unavailable</span>
+        </div>
       </section>
     </main>
 
     <footer class="player" id="player" aria-label="Audio player">
+      <button type="button" id="visualizer-toggle" class="icon-button" aria-controls="music-visualizer" aria-pressed="false" aria-label="Music visualizer" title="Music visualizer"><i data-lucide="audio-lines" aria-hidden="true"></i></button>
       <div class="player-track">
         <button class="player-artwork-button" id="player-artwork-button" type="button" aria-label="View current track artwork" disabled>
           <span class="track-artwork-shell player-artwork-shell" id="player-artwork-shell">

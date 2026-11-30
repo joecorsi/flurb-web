@@ -1,9 +1,9 @@
 "use strict";
 
-const CACHE = "flurb-shell-v64";
+const CACHE = "flurb-shell-v65";
 const FILES = [
   "./index.html", "./settings.html", "./app.js", "./settings.js", "./turso-sync.js",
-  "./artwork-cache.js", "./offline-audio.js", "./playback-queue.js", "./styles.css",
+  "./artwork-cache.js", "./visualizer.js", "./offline-audio.js", "./playback-queue.js", "./styles.css",
   "./favicon.png", "./apple-touch-icon.png", "./manifest.webmanifest", "./build-info.json"
 ];
 const scope = new URL(self.registration.scope);
