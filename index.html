@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=playlist-dates-1">
+  <link rel="stylesheet" href="./styles.css?v=track-info-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=playlist-dates-1" defer></script>
+  <script src="./app.js?v=track-info-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -92,6 +92,7 @@
       <div class="player-track">
         <button class="player-artwork-button" id="player-artwork-button" type="button" aria-label="View current track artwork" disabled>
           <span class="track-artwork-shell player-artwork-shell" id="player-artwork-shell"><img class="track-artwork" id="player-artwork" alt=""><i class="artwork-placeholder" data-lucide="music-2" aria-hidden="true"></i></span>
+          <span class="player-artwork-expand" aria-hidden="true"><i data-lucide="maximize-2"></i></span>
           <i class="player-artwork-close-icon" data-lucide="x" aria-hidden="true"></i>
         </button>
         <div class="player-title-line">
@@ -123,7 +124,7 @@
       <button class="settings-scrim" type="button" aria-label="Close settings" data-close-settings></button>
       <section class="settings-dialog" role="dialog" aria-modal="true" aria-label="Flurb settings">
         <header class="settings-dialog-header"><strong>Settings</strong><button class="icon-button settings-close" id="settings-close" type="button" aria-label="Close settings"><i data-lucide="x" aria-hidden="true"></i></button></header>
-        <iframe class="settings-frame" id="settings-frame" data-src="./settings.html?embedded=1&v=build-details-2" title="Flurb settings"></iframe>
+        <iframe class="settings-frame" id="settings-frame" data-src="./settings.html?embedded=1&v=track-info-1" title="Flurb settings"></iframe>
       </section>
     </div>
     <dialog class="playlist-picker" id="playlist-picker" aria-labelledby="playlist-picker-title">
@@ -154,8 +155,10 @@
       </form>
     </dialog>
     <div class="desktop-track-menu" id="desktop-track-menu" role="group" aria-label="Track actions" hidden>
-      <button type="button" id="desktop-show-album"><i data-lucide="library" aria-hidden="true"></i>Show Album in Library</button>
+      <button type="button" id="desktop-track-info"><i data-lucide="info" aria-hidden="true"></i>Track Info<span class="desktop-menu-shortcut" aria-hidden="true">⌘I</span></button>
       <hr aria-hidden="true">
+      <button type="button" id="desktop-show-album"><i data-lucide="library" aria-hidden="true"></i>Show Album in Library</button>
+      <hr class="desktop-remove-divider" aria-hidden="true">
       <button type="button" id="desktop-remove-track"><i data-lucide="list-minus" aria-hidden="true"></i>Delete from Playlist</button>
     </div>
     <div class="desktop-track-menu desktop-playlist-options" id="desktop-playlist-sort-menu" role="group" aria-label="Sort playlists" hidden>
@@ -192,6 +195,22 @@
         <footer>
           <button type="button" id="desktop-playlist-cancel">Cancel</button>
           <button type="submit" id="desktop-playlist-submit">Delete</button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog class="desktop-playlist-dialog track-info-dialog" id="track-info" aria-labelledby="track-info-title">
+      <form id="track-info-form">
+        <h2 id="track-info-title">Track Info</h2>
+        <div class="track-info-body">
+          <div class="track-info-cover"><img id="track-info-artwork" alt="" hidden><span>No artwork</span></div>
+          <div class="track-info-fields" id="track-info-fields"></div>
+        </div>
+        <p class="track-info-path" id="track-info-path"></p>
+        <p class="track-info-note">Save updates the shared Flurb catalog.</p>
+        <p class="track-info-error" id="track-info-error" role="status"></p>
+        <footer>
+          <button type="button" id="track-info-cancel">Cancel</button>
+          <button type="submit" id="track-info-save" disabled>Save</button>
         </footer>
       </form>
     </dialog>

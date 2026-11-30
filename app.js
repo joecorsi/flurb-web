@@ -14,6 +14,8 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
+    "maximize-2": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/></svg>',
+    "info": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg>',
     "plus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
     "arrow-down-up": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l4 4 4-4M7 20V4m6 4 4-4 4 4m-4-4v16"/></svg>',
     "list-filter": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M7 12h10m-7 5h4"/></svg>',
@@ -929,6 +931,7 @@
       updatePlayerArtwork(state.current);
     }
     if (state.viewerTrack?.id === track.id) updateViewerArtwork(state.viewerTrack);
+    if (trackInfo.open && trackInfoTarget?.track.id === track.id) updateTrackInfoArtwork(track);
     if (previous) URL.revokeObjectURL(previous);
   }
   function artworkCacheKey(folder, path) {
@@ -2233,6 +2236,129 @@
     positionDesktopMenu(desktopTrackMenu, event);
   }
 
+  const trackInfo = $("#track-info");
+  const trackInfoForm = $("#track-info-form");
+  const trackInfoFields = $("#track-info-fields");
+  const trackInfoSave = $("#track-info-save");
+  const trackInfoCancel = $("#track-info-cancel");
+  const trackInfoError = $("#track-info-error");
+  const catalogInfoFields = [
+    ["title", "Title"], ["artist", "Artist"], ["album", "Album"], ["album_artist", "Album artist"],
+    ["genre", "Genre"], ["year", "Year", "number"], ["track_number", "Track number", "number"],
+    ["disc_number", "Disc number", "number"], ["disc_total", "Disc total", "number"],
+    ["compilation", "Compilation", "checkbox"]
+  ];
+  let trackInfoTarget;
+  let trackInfoSaving = false;
+
+  function updateTrackInfoArtwork(track) {
+    const image = $("#track-info-artwork");
+    const artwork = state.artworkLinks.get(track.id);
+    if (artwork) image.src = artwork;
+    else image.removeAttribute("src");
+    image.hidden = !artwork;
+  }
+
+  function openTrackInfo(track) {
+    if (!track || trackInfo.open) return false;
+    trackInfoTarget = { track, config: state.cloud };
+    trackInfoError.textContent = "";
+    trackInfoFields.replaceChildren();
+    for (const [key, label, type = "text"] of catalogInfoFields) {
+      const caption = document.createElement("label");
+      caption.htmlFor = `track-info-input-${key}`;
+      caption.textContent = label;
+      const input = document.createElement("input");
+      input.id = caption.htmlFor;
+      input.name = key;
+      input.type = type;
+      if (type === "number") {
+        input.min = "1";
+        input.max = "2147483647";
+        input.step = "1";
+      }
+      if (type === "checkbox") {
+        input.checked = Boolean(track[key]);
+        const option = document.createElement("label");
+        option.className = "track-info-checkbox";
+        option.append(input, "Part of a compilation");
+        trackInfoFields.append(caption, option);
+      } else {
+        input.value = track[key] ?? "";
+        trackInfoFields.append(caption, input);
+      }
+    }
+    for (const [label, value] of [["Tag version", track.tag_version], ["Bitrate", track.bitrate], ["File type", track.path.match(/\.([^.\/]+)$/)?.[1].toUpperCase()]]) {
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      const detail = document.createElement("span");
+      detail.className = "track-info-badge";
+      detail.textContent = value || "Not recorded";
+      trackInfoFields.append(caption, detail);
+    }
+    $("#track-info-path").textContent = track.path;
+    updateTrackInfoArtwork(track);
+    queueTrackArtwork(track, true);
+    trackInfoSave.disabled = true;
+    trackInfo.showModal();
+    trackInfoFields.querySelector("input").focus();
+    return true;
+  }
+
+  function trackInfoPatch() {
+    const { track } = trackInfoTarget;
+    const patch = {};
+    for (const [key, , type] of catalogInfoFields) {
+      const input = trackInfoForm.elements.namedItem(key);
+      const value = type === "checkbox" ? Number(input.checked)
+        : type === "number" ? (input.value === "" ? null : input.valueAsNumber) : input.value.trim();
+      const original = type === "checkbox" ? Number(Boolean(track[key]))
+        : type === "number" ? track[key] ?? null : (track[key] ?? "").trim();
+      if (value !== original) patch[key] = value;
+    }
+    return patch;
+  }
+
+  trackInfoForm.addEventListener("input", () => {
+    trackInfoSave.disabled = !trackInfoForm.checkValidity() || !Object.keys(trackInfoPatch()).length;
+  });
+  trackInfoCancel.addEventListener("click", () => trackInfo.close());
+  trackInfo.addEventListener("cancel", event => {
+    if (trackInfoSaving) event.preventDefault();
+  });
+  trackInfoForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (trackInfoSave.disabled || trackInfoSaving) return;
+    const { track, config } = trackInfoTarget;
+    const patch = trackInfoPatch();
+    if (state.cloud !== config || !state.catalog.has(track.id)) {
+      trackInfoError.textContent = "This track is no longer available.";
+      return;
+    }
+    trackInfoSaving = true;
+    trackInfoSave.disabled = trackInfoCancel.disabled = true;
+    trackInfoFields.inert = true;
+    try {
+      let found = false;
+      const saved = await editCloud(cache => {
+        found = cache.tracks.has(track.id);
+        return found ? [{ kind: "track", key: track.id, patch }] : [];
+      });
+      if (saved && found) trackInfo.close();
+      else trackInfoError.textContent = "Could not save track info.";
+    } finally {
+      trackInfoSaving = false;
+      trackInfoSave.disabled = trackInfoCancel.disabled = false;
+      trackInfoFields.inert = false;
+    }
+  });
+
+  $("#desktop-track-info").addEventListener("click", () => {
+    const { track } = desktopMenuTarget;
+    closeDesktopTrackMenu();
+    openTrackInfo(track);
+  });
+
   desktopShowAlbum.addEventListener("click", () => {
     const { track } = desktopMenuTarget;
     closeDesktopTrackMenu();
@@ -3173,6 +3299,14 @@
         !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) {
       event.preventDefault();
       if (!event.repeat) els.play.click();
+      return;
+    }
+    if (desktopLayout.matches && event.code === "KeyI" && (event.metaKey || event.ctrlKey) &&
+        !event.altKey && !event.shiftKey && els.settingsOverlay.hidden && els.artworkViewer.hidden &&
+        !document.querySelector("dialog[open]") && desktopSelectedTrack?.context === playbackContext() &&
+        openTrackInfo(state.catalog.get(desktopSelectedTrack.id))) {
+      event.preventDefault();
+      closeDesktopTrackMenu();
       return;
     }
     if (event.code === "KeyL" && (event.metaKey || event.altKey) && !event.ctrlKey && !event.shiftKey &&

@@ -1551,6 +1551,37 @@ html { -webkit-tap-highlight-color: transparent; }
 .player-track-actions { grid-area: favorite; display: flex; align-items: center; gap: 4px; }
 .track-saved { flex: none; display: inline-grid; place-items: center; width: 16px; color: #89898c; }
 .track-saved[hidden] { display: none; }
+/* Keep the tap target generous while showing a compact switch. */
+.settings-switch {
+  display: grid;
+  flex: 0 0 48px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.settings-switch > span {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #47474a;
+}
+.settings-switch > span::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+.settings-switch[aria-checked="true"] > span { background: var(--lime); }
+.settings-switch[aria-checked="true"] > span::before { transform: translateX(16px); }
+.player-artwork-expand { display: none; }
 .settings-offline-description { margin: .75rem 0 0; color: #bcbcbc; font-size: .82rem; }
 .settings-offline-progress {
   display: grid;
@@ -1619,6 +1650,7 @@ html { -webkit-tap-highlight-color: transparent; }
     background: #171717;
   }
   .desktop-search .search-box { width: 100%; height: 36px; min-height: 36px; background: #252525; }
+  .desktop-search .search-box input { font: 400 13px var(--sans); }
   .desktop-nav-heading {
     display: flex;
     justify-content: space-between;
@@ -1650,8 +1682,8 @@ html { -webkit-tap-highlight-color: transparent; }
   .desktop-settings #settings-button { width: 28px; height: 28px; min-height: 0; }
   .desktop-settings #settings-button > .lucide-settings { display: block; width: 17px; height: 17px; }
   .desktop-settings #settings-button > .settings-sync-spinner { display: none; }
-  .desktop-collection, .desktop-playlists { display: grid; align-content: start; }
-  .desktop-playlists { min-height: 0; overflow: auto; scrollbar-width: none; row-gap: 3px; }
+  .desktop-collection, .desktop-playlists { display: grid; align-content: start; row-gap: 3px; }
+  .desktop-playlists { min-height: 0; overflow: auto; scrollbar-width: none; }
   .desktop-track-menu:not([hidden]) {
     position: fixed;
     z-index: 30;
@@ -1692,7 +1724,7 @@ html { -webkit-tap-highlight-color: transparent; }
     border-top: 1px solid #3c3c3e;
   }
   .desktop-track-menu hr[hidden],
-  .desktop-track-menu:has(#desktop-remove-track[hidden]) hr,
+  .desktop-track-menu:has(#desktop-remove-track[hidden]) .desktop-remove-divider,
   .desktop-track-menu button[hidden] { display: none; }
   #desktop-playlist-order[aria-pressed="true"] .lucide-list-ordered,
   #desktop-playlist-order[aria-pressed="false"] .lucide-check { display: none; }
@@ -1755,7 +1787,67 @@ html { -webkit-tap-highlight-color: transparent; }
     cursor: default;
   }
   .desktop-playlist-dialog footer button[type="submit"] { background: var(--lime); }
-  .desktop-playlist-dialog footer button:is(:hover, :focus-visible) { filter: brightness(1.2); }
+  .desktop-playlist-dialog footer button:is(:hover, :focus-visible):not(:disabled) { filter: brightness(1.2); }
+  .desktop-menu-shortcut { margin-left: auto; color: inherit; font-size: 11px; }
+  .desktop-track-menu #desktop-track-info { padding-right: 8px; }
+  .track-info-dialog {
+    width: min(580px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+  }
+  .track-info-body { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; }
+  .track-info-cover {
+    position: relative;
+    display: grid;
+    width: 120px;
+    height: 120px;
+    align-self: start;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 6px;
+    color: #a0a0a2;
+    background: #2d2d2f;
+    font-size: 11px;
+  }
+  .track-info-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .track-info-fields {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 7px 8px;
+    align-items: center;
+  }
+  .track-info-fields input:not([type="checkbox"]) {
+    width: 100%;
+    height: 24px;
+    min-width: 0;
+    padding: 0 6px;
+    border: 1px solid #3c3c3e;
+    border-radius: 4px;
+    color: #eee;
+    background: #0f0f10;
+    font: inherit;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .track-info-checkbox { display: flex; gap: 6px; align-items: center; min-height: 24px; }
+  .track-info-checkbox input { accent-color: var(--lime); }
+  .track-info-badge {
+    justify-self: start;
+    min-height: 24px;
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: #2d2d2f;
+  }
+  .track-info-dialog .track-info-path {
+    margin-top: 12px;
+    padding: 8px;
+    border: 1px solid #3c3c3e;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+    color: #aaaaae;
+  }
+  .track-info-dialog :is(.track-info-note, .track-info-error) { margin-top: 12px; color: #97979b; }
+  .track-info-dialog .track-info-error { color: #e6a350; }
+  .track-info-dialog button:disabled { opacity: .45; cursor: default; }
   .desktop-playlists::-webkit-scrollbar { display: none; }
   :is(.desktop-collection, .desktop-playlists) button {
     display: flex;
@@ -1771,7 +1863,7 @@ html { -webkit-tap-highlight-color: transparent; }
     text-align: left;
     cursor: default;
   }
-  .desktop-playlists button { height: 24px; min-height: 24px; padding-block: 3px; }
+  :is(.desktop-collection, .desktop-playlists) button { height: 24px; min-height: 24px; padding-block: 3px; }
   :is(.desktop-collection, .desktop-playlists) button[aria-current="true"],
   .desktop-playlists button.is-drop-target { color: #fff; background: #333; border-radius: 6px; }
   .desktop-collection button[data-desktop-view="favorites"] { color: var(--lime); }
@@ -2050,6 +2142,19 @@ html { -webkit-tap-highlight-color: transparent; }
     transform: translateY(-50%);
   }
   .player-artwork-shell { width: 100%; height: 100%; }
+  .player-artwork-expand {
+    position: absolute;
+    inset: -1px 0 1px;
+    place-items: center;
+    border-radius: 6px;
+    color: #fff;
+    background: rgb(0 0 0 / 43%);
+    pointer-events: none;
+  }
+  .player-artwork-expand svg { width: 27px; height: 27px; }
+  body:not(.is-artwork-viewing) .player-artwork-button:is(:hover, :focus-visible):not(:disabled) .player-artwork-expand {
+    display: grid;
+  }
   .player-artwork-shell .artwork-placeholder { width: 42px; height: 42px; }
   .artwork-viewer { top: var(--desktop-player-height) !important; bottom: 0 !important; left: clamp(176px, 17vw, 246px); }
   .artwork-viewer-art { inset: 64px 48px 48px; }

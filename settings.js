@@ -346,9 +346,7 @@
   const offlineStatus = document.querySelector("#offline-audio-status");
   function renderOfflineAudio({ phase, saved, total, title } = {}) {
     const enabled = localStorage.getItem(offlinePreference) === "on";
-    offlineToggle.textContent = enabled ? "On" : "Off";
     offlineToggle.setAttribute("aria-checked", String(enabled));
-    offlineToggle.classList.toggle("is-connected", enabled);
     offlineProgress.hidden = !enabled || !(total > 0);
     offlineBar.max = total || 1;
     offlineBar.value = saved || 0;
