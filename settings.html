@@ -7,10 +7,10 @@
   <title>flurb</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=offline-progress-2">
+  <link rel="stylesheet" href="./styles.css?v=offline-size-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
-  <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./settings.js?v=offline-retain-1" defer></script>
+  <script src="./offline-audio.js?v=2" defer></script>
+  <script src="./settings.js?v=offline-size-1" defer></script>
 </head>
 <body class="settings-page">
   <main class="settings-shell">
@@ -57,11 +57,12 @@
         <h1 id="offline-audio-heading">Offline playback</h1>
         <button class="settings-switch" id="offline-audio-toggle" type="button" role="switch" aria-labelledby="offline-audio-heading" aria-checked="false"><span aria-hidden="true"></span></button>
       </header>
-      <p class="settings-offline-description">Save Recently Added tracks on this device. Turning this off keeps existing downloads for when you turn it back on.</p>
+      <p class="settings-offline-description">Save Recently Added tracks on this device. Turning this off deletes the downloaded files.</p>
       <div class="settings-offline-progress" id="offline-audio-progress" hidden>
         <label for="offline-audio-bar" id="offline-audio-count"></label>
         <progress id="offline-audio-bar" value="0" max="1"></progress>
       </div>
+      <p class="settings-offline-size">Saved audio <span id="offline-audio-size">0 B</span></p>
       <p class="settings-status" id="offline-audio-status" role="status"></p>
     </section>
     <section class="settings-panel" aria-labelledby="build-heading">

@@ -344,9 +344,22 @@
   const offlineCount = document.querySelector("#offline-audio-count");
   const offlineBar = document.querySelector("#offline-audio-bar");
   const offlineStatus = document.querySelector("#offline-audio-status");
-  function renderOfflineAudio({ phase, saved, total, title } = {}) {
+  const offlineSize = document.querySelector("#offline-audio-size");
+  const offlineSizeNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+  function renderOfflineSize(bytes) {
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+      value /= 1000;
+      unit += 1;
+    }
+    offlineSize.textContent = `${offlineSizeNumber.format(value)} ${units[unit]}`;
+  }
+  function renderOfflineAudio({ phase, saved, total, title, bytes } = {}) {
     const enabled = localStorage.getItem(offlinePreference) === "on";
     offlineToggle.setAttribute("aria-checked", String(enabled));
+    if (Number.isFinite(bytes)) renderOfflineSize(bytes);
     offlineProgress.hidden = !enabled || !(total > 0);
     offlineBar.max = total || 1;
     offlineBar.value = saved || 0;
@@ -359,15 +372,20 @@
       offline: "Waiting for an internet connection.",
       retry: "Some downloads failed. Flurb will retry.",
       storage: "Device storage is full. Tracks already saved are available offline.",
-      error: "Flurb couldn’t access this device’s offline storage."
+      error: "Flurb couldn’t access this device’s offline storage.",
+      "clear-error": "Flurb couldn’t remove the downloaded files."
     };
-    offlineStatus.textContent = enabled ? messages[phase] || (window.parent === window ? "Open the player to download tracks." : "Checking downloads…") : "";
-    offlineStatus.classList.toggle("is-error", enabled && (phase === "storage" || phase === "error"));
+    offlineStatus.textContent = enabled ? messages[phase] || (window.parent === window ? "Open the player to download tracks." : "Checking downloads…")
+      : phase === "clear-error" ? messages[phase] : "";
+    offlineStatus.classList.toggle("is-error", phase === "clear-error" || enabled && (phase === "storage" || phase === "error"));
   }
   offlineToggle.addEventListener("click", () => {
     const enabled = localStorage.getItem(offlinePreference) !== "on";
     localStorage.setItem(offlinePreference, enabled ? "on" : "off");
     renderOfflineAudio();
+    if (!enabled && window.parent === window) {
+      window.FlurbOfflineAudio.clear().then(() => renderOfflineSize(0), () => renderOfflineAudio({ phase: "clear-error" }));
+    }
     notifyPlayer("flurb-offline-audio-changed");
   });
   window.addEventListener("message", (event) => {
@@ -381,6 +399,11 @@
     notifyPlayer("flurb-offline-audio-request");
   });
   renderOfflineAudio();
+  if (window.parent === window) {
+    window.FlurbOfflineAudio.size().then(renderOfflineSize, () => {
+      offlineSize.textContent = "Unavailable";
+    });
+  }
   notifyPlayer("flurb-offline-audio-request");
 
   function updateTursoForm() {

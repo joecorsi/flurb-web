@@ -1068,6 +1068,8 @@
   let offlineTask;
   let offlineDownload;
   let offlineSaved = new Set();
+  let offlineBytes = 0;
+  let offlineClear;
   let offlineRetryAt = Infinity;
   let offlineStatus = { phase: "off", saved: 0, total: 0 };
   const offlinePlayerProgress = $("#offline-player-progress");
@@ -1107,14 +1109,13 @@
     $("#settings-frame").contentWindow?.postMessage({ type: "flurb-offline-audio-status", ...offlineStatus }, location.origin);
   }
   function setOfflineStatus(phase, total, track) {
-    offlineStatus = { phase, saved: offlineSaved.size, total, title: track ? trackTitle(track) : "" };
+    offlineStatus = { phase, saved: offlineSaved.size, total, bytes: offlineBytes, title: track ? trackTitle(track) : "" };
     offlinePlayerBar.max = total || 1;
     offlinePlayerBar.value = offlineStatus.saved;
     offlinePlayerProgress.hidden = phase !== "downloading" || !total;
     sendOfflineStatus();
   }
-  function configureOfflineAudio() {
-    const enabled = localStorage.getItem(FlurbOfflineAudio.preference) === "on";
+  function configureOfflineAudio(enabled = localStorage.getItem(FlurbOfflineAudio.preference) === "on") {
     const connected = Boolean(state.cloud && state.token && state.libraryFolder);
     const waiting = enabled && connected && !state.cloudSnapshot;
     offlineCutoff = recentCutoff();
@@ -1132,6 +1133,10 @@
     offlinePlan = { enabled, connected, waiting, tracks, online };
     if (!enabled || !connected || !online || !tracks.size) offlinePlayerProgress.hidden = true;
     if (offlineDownload && (!tracks.has(offlineDownload.key) || !offlinePlan.online)) offlineDownload.controller.abort();
+    if (!enabled && previous?.enabled !== false) {
+      // Queue deletion immediately so a quick re-enable cannot keep the old cache.
+      offlineClear = FlurbOfflineAudio.clear().then(() => true, () => false);
+    }
     for (const key of offlineSaved) {
       if (!tracks.has(key)) {
         offlineSaved.delete(key);
@@ -1149,14 +1154,26 @@
         handled = offlinePlan;
         const { enabled, connected, waiting, tracks, online } = handled;
         offlineRetryAt = Infinity;
+        const clearing = offlineClear;
+        if (clearing) {
+          const cleared = await clearing;
+          if (offlineClear === clearing) offlineClear = null;
+          if (cleared) offlineBytes = 0;
+          if (handled !== offlinePlan) continue;
+          if (!cleared && !enabled) {
+            setOfflineStatus("clear-error", 0);
+            continue;
+          }
+        }
         if (!enabled || !connected || waiting) {
           setOfflineStatus(!enabled ? "off" : waiting ? "waiting" : "connect", 0);
           continue;
         }
         try {
-          const saved = await FlurbOfflineAudio.keep(tracks);
+          const { saved, bytes } = await FlurbOfflineAudio.keep(tracks);
           if (handled !== offlinePlan) continue;
           offlineSaved = saved;
+          offlineBytes = bytes;
           updateSavedIcons();
           const needsDownloads = saved.size < tracks.size;
           let phase = !online && needsDownloads ? "offline" : "ready";
@@ -1178,6 +1195,7 @@
                 await FlurbOfflineAudio.put(key, blob);
                 if (offlinePlan.tracks.has(key)) {
                   saved.add(key);
+                  offlineBytes += blob.size;
                   updateSavedIcons();
                 }
               } catch (error) {
@@ -3627,7 +3645,7 @@
   window.addEventListener("storage", (event) => {
     if (event.key === "flurb.turso.connection") loadCloudConfig();
     if (event.key === FlurbOfflineAudio.preference &&
-        offlinePlan?.enabled !== (event.newValue === "on")) configureOfflineAudio();
+        offlinePlan?.enabled !== (event.newValue === "on")) configureOfflineAudio(event.newValue === "on");
     if (event.key === "flurb.dropbox.libraryFolder" || event.key === DROPBOX_SIGNED_OUT) refreshDropboxFolder();
   });
   window.addEventListener("online", () => {

@@ -29,24 +29,30 @@
   const get = (key) => transaction("readonly", (tracks) => tracks.get(key));
   const put = (key, blob) => transaction("readwrite", (tracks) => tracks.put(blob, key));
 
-  async function keep(allowed) {
+  const clear = () => transaction("readwrite", (tracks) => tracks.clear());
+
+  async function scan(allowed) {
     const db = await openDatabase();
     return new Promise((resolve, reject) => {
       const saved = new Set();
-      const tx = db.transaction("tracks", "readwrite");
+      let bytes = 0;
+      const tx = db.transaction("tracks", allowed ? "readwrite" : "readonly");
       const tracks = tx.objectStore("tracks");
-      const request = tracks.openKeyCursor();
+      const request = tracks.openCursor();
       request.onsuccess = () => {
         const cursor = request.result;
         if (!cursor) return;
-        if (allowed.has(cursor.key)) saved.add(cursor.key);
-        else tracks.delete(cursor.primaryKey);
+        if (!allowed || allowed.has(cursor.key)) {
+          saved.add(cursor.key);
+          bytes += cursor.value.size || 0;
+        } else cursor.delete();
         cursor.continue();
       };
-      tx.oncomplete = () => resolve(saved);
+      tx.oncomplete = () => resolve({ saved, bytes });
       tx.onabort = () => reject(tx.error);
     });
   }
 
-  window.FlurbOfflineAudio = { preference, get, put, keep };
+  const size = async () => (await scan()).bytes;
+  window.FlurbOfflineAudio = { preference, get, put, keep: scan, clear, size };
 })();

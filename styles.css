@@ -1605,6 +1605,8 @@ html { -webkit-tap-highlight-color: transparent; }
 .offline-player-progress progress::-webkit-progress-bar { background: #41354b; }
 .offline-player-progress progress::-webkit-progress-value { background: var(--lime); }
 .offline-player-progress progress::-moz-progress-bar { background: var(--lime); }
+.settings-offline-size { display: flex; justify-content: space-between; gap: 10px; margin: .75rem 0 0; color: #bcbcbc; font-size: .82rem; }
+.settings-offline-size span { color: #eee; font-variant-numeric: tabular-nums; }
 .settings-offline-description { margin: .75rem 0 0; color: #bcbcbc; font-size: .82rem; }
 .settings-offline-progress {
   display: grid;
