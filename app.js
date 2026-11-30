@@ -1513,6 +1513,60 @@
     desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks, albumGroups };
     return tracks;
   }
+  const desktopColumnMinimum = { title: 105, artist: 100, album: 100 };
+  function setDesktopColumnWidth(field, width, save = false) {
+    if (!Number.isFinite(width)) return;
+    const size = Math.round(Math.min(1600, Math.max(desktopColumnMinimum[field], width)));
+    els.trackList.style.setProperty(`--desktop-${field}-width`, `${size}px`);
+    if (save) {
+      try { localStorage.setItem(`flurb.desktopColumn.${field}`, String(size)); } catch (_) {}
+    }
+  }
+  function desktopTrackDate(track) {
+    const added = addedDate(track);
+    return Number.isFinite(added) ? desktopDate.format(new Date((added + APPLE_EPOCH_OFFSET) * 1000)) : "";
+  }
+  function sizeDesktopDateColumn(tracks) {
+    if (!desktopTrackCache.dateWidth) {
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) return;
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      context.font = `${root * .79}px ${getComputedStyle(els.trackList).fontFamily}`;
+      let width = context.measureText("Date added").width;
+      for (const track of tracks) width = Math.max(width, context.measureText(desktopTrackDate(track)).width);
+      desktopTrackCache.dateWidth = Math.ceil(width + 16);
+    }
+    els.trackList.style.setProperty("--desktop-date-width", `${desktopTrackCache.dateWidth}px`);
+  }
+  function installDesktopColumnResize() {
+    for (const handle of document.querySelectorAll("[data-resize-column]")) {
+      const field = handle.dataset.resizeColumn;
+      try {
+        const saved = localStorage.getItem(`flurb.desktopColumn.${field}`);
+        if (saved !== null) setDesktopColumnWidth(field, Number(saved));
+      } catch (_) {}
+      let drag;
+      const cell = handle.parentElement;
+      handle.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        drag = { id: event.pointerId, x: event.clientX, width: cell.getBoundingClientRect().width };
+        handle.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      handle.addEventListener("pointermove", event => {
+        if (drag?.id === event.pointerId) setDesktopColumnWidth(field, drag.width + event.clientX - drag.x);
+      });
+      handle.addEventListener("lostpointercapture", () => {
+        if (drag) setDesktopColumnWidth(field, cell.getBoundingClientRect().width, true);
+        drag = null;
+      });
+      handle.addEventListener("keydown", event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        setDesktopColumnWidth(field, cell.getBoundingClientRect().width + (event.key === "ArrowRight" ? 12 : -12), true);
+      });
+    }
+  }
   function updateDesktopNavigation() {
     for (const button of document.querySelectorAll("[data-desktop-view]")) {
       button.setAttribute("aria-current", String(button.dataset.desktopView === state.viewMode));
@@ -1689,13 +1743,13 @@
     const { item, button, image, title, artist } = tile;
     if (tile.album !== album) {
       tile.album = album;
-      button.setAttribute("aria-label", album.unknownAlbum
-        ? `Open ${album.name} by ${album.artist} (Unknown Album)`
-        : `Open ${album.name} by ${album.artist}`);
       title.textContent = album.name;
       artist.textContent = album.unknownAlbum ? `Unknown Album · ${album.artist}` : album.artist;
       image._flurbArtworkCandidates = artworkCandidates(album);
     }
+    button.disabled = desktopLayout.matches;
+    button.setAttribute("aria-label", desktopLayout.matches ? `Artwork for ${album.name}`
+      : `Open ${album.name} by ${album.artist}${album.unknownAlbum ? " (Unknown Album)" : ""}`);
     item.classList.toggle("desktop-album-artwork", desktopLayout.matches);
     if (desktopLayout.matches) item.removeAttribute("role");
     else item.setAttribute("role", "listitem");
@@ -1721,8 +1775,7 @@
     item.append(button);
     const tile = { item, button, image, title, artist, album: null };
     button.addEventListener("click", () => {
-      if (desktopLayout.matches) showAlbumInLibrary(tile.album.tracks[0]);
-      else openRecentAlbum(tile.album);
+      if (!desktopLayout.matches) openRecentAlbum(tile.album);
     });
     image._flurbArtworkMissing = () => {
       const tracks = tile.album.tracks;
@@ -1815,6 +1868,7 @@
     const query = els.search.value.trim().toLocaleLowerCase();
     if (desktopLayout.matches) {
       const tracks = desktopTracks();
+      sizeDesktopDateColumn(tracks);
       const sort = desktopSort.get(activeScrollKey);
       for (const button of document.querySelectorAll("[data-track-sort]")) {
         button.dataset.direction = sort?.field === button.dataset.trackSort ? String(sort.direction) : "";
@@ -2133,7 +2187,6 @@
     saved.hidden = !isSavedOffline(track);
     actions.append(saved, favorite, overflow);
     if (desktopLayout.matches) {
-      const date = addedDate(track);
       const cell = (value) => {
         const element = document.createElement("span");
         element.className = "desktop-track-cell";
@@ -2143,7 +2196,7 @@
       if (!grouped) row.append(artworkShell);
       row.append(cell(track.track_number || ""), copy, actions,
         cell(formatTime(Number(track.duration))), cell(playerArtist(track)), cell(playerAlbum(track)),
-        cell(Number.isFinite(date) ? desktopDate.format(new Date((date + APPLE_EPOCH_OFFSET) * 1000)) : ""));
+        cell(desktopTrackDate(track)));
     } else row.append(artworkShell, copy, actions);
     updateTrackRowTitle(row, track);
     row.addEventListener(desktopLayout.matches ? "dblclick" : "click", (event) => {
@@ -2975,6 +3028,7 @@
     refreshCatalogView(false);
   });
   arrangeDesktopControls();
+  installDesktopColumnResize();
   installHistoryNavigation();
   renderLucideIcons();
   updateConnection();

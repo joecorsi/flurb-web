@@ -1607,7 +1607,7 @@ html { -webkit-tap-highlight-color: transparent; }
     gap: 7px;
     min-height: 0;
     min-width: 0;
-    padding: 12px;
+    padding: 10px 24px 14px;
     border-right: 1px solid #333;
     background: #171717;
   }
@@ -1634,14 +1634,13 @@ html { -webkit-tap-highlight-color: transparent; }
     min-height: 32px;
     padding: 4px 8px;
     border: 0;
-    background: var(--row-first);
+    background: transparent;
     color: #dedee0;
     font-size: .84rem;
     text-align: left;
     cursor: pointer;
   }
-  :is(.desktop-collection, .desktop-playlists) button:nth-child(even) { background: var(--row-alternate); }
-  :is(.desktop-collection, .desktop-playlists) button[aria-current="true"] { font-weight: 700; color: #fff; }
+  :is(.desktop-collection, .desktop-playlists) button[aria-current="true"] { color: #fff; }
   :is(.desktop-collection, .desktop-playlists) button svg { flex: 0 0 16px; width: 16px; height: 16px; }
   .desktop-playlists button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -1657,8 +1656,10 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .library-sticky, .library-sticky .search-row, .library-sticky .action-row { display: none; }
   .track-list {
-    --desktop-art-width: 112px;
-    --desktop-track-columns: 36px minmax(105px, 2fr) 50px 54px minmax(100px, 1.4fr) minmax(100px, 1.3fr) minmax(122px, 1fr);
+    --desktop-art-width: 140px;
+    --desktop-date-width: 126px;
+    --desktop-track-columns: 36px var(--desktop-title-width, minmax(105px, 2fr)) 50px 54px var(--desktop-artist-width, minmax(100px, 1.4fr)) var(--desktop-album-width, minmax(100px, 1.3fr)) var(--desktop-date-width);
+    --desktop-table-min: calc(var(--desktop-art-width) + 140px + var(--desktop-title-width, 105px) + var(--desktop-artist-width, 100px) + var(--desktop-album-width, 100px) + var(--desktop-date-width));
     --desktop-columns: var(--desktop-art-width) var(--desktop-track-columns);
     position: relative;
     inset: auto;
@@ -1672,7 +1673,7 @@ html { -webkit-tap-highlight-color: transparent; }
     display: grid !important;
     grid-template-columns: var(--desktop-columns);
     align-items: center;
-    min-width: 680px;
+    min-width: var(--desktop-table-min);
     gap: 0;
     padding: 0;
   }
@@ -1686,6 +1687,18 @@ html { -webkit-tap-highlight-color: transparent; }
     font-size: .73rem;
   }
   .desktop-table-heading > * { min-width: 0; padding: 0 7px; white-space: nowrap; }
+  .desktop-table-heading .desktop-resizable-column { position: relative; padding: 0; }
+  .desktop-resizable-column button { width: 100%; padding: 0 7px; }
+  .desktop-column-handle {
+    position: absolute;
+    top: -6px;
+    right: 0;
+    bottom: -6px;
+    width: 8px;
+    touch-action: none;
+    cursor: col-resize;
+  }
+  .desktop-column-handle::after { position: absolute; inset: 0 2px 0 auto; border-right: 1px solid #4a4a4c; content: ""; }
   .desktop-table-heading button { border: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
   .desktop-table-heading [data-direction="1"]::after { content: " ↑"; }
   .desktop-table-heading [data-direction="-1"]::after { content: " ↓"; }
@@ -1701,13 +1714,13 @@ html { -webkit-tap-highlight-color: transparent; }
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .track-row .track-name { font-size: .81rem; }
+  .track-row .track-name { font-size: .81rem; font-weight: 400; }
   .track-row .track-actions { justify-content: center; }
   .track-row .track-more { display: none !important; }
   .track-row .track-overflow { width: 0; }
   .desktop-album-group {
     position: relative;
-    min-width: 680px;
+    min-width: var(--desktop-table-min);
     min-height: var(--desktop-art-width);
     background: var(--row-first);
   }
@@ -1725,12 +1738,12 @@ html { -webkit-tap-highlight-color: transparent; }
   .desktop-album-artwork {
     position: absolute;
     z-index: 1;
-    top: 8px;
-    left: 8px;
-    width: calc(var(--desktop-art-width) - 16px);
+    top: 10px;
+    left: 10px;
+    width: calc(var(--desktop-art-width) - 20px);
     aspect-ratio: 1;
   }
-  .desktop-album-artwork .recent-album-cover { height: 100%; }
+  .desktop-album-artwork .recent-album-cover { height: 100%; border-radius: 6px; cursor: default; }
 
   .track-row .track-actions .icon-button { width: 24px; height: 24px; }
   .track-row .track-actions .icon-button svg { width: 15px; height: 15px; }
@@ -1739,9 +1752,9 @@ html { -webkit-tap-highlight-color: transparent; }
     grid-area: player;
     position: relative;
     inset: auto;
-    min-height: 128px;
+    min-height: 140px;
     min-width: 0;
-    padding: 12px clamp(14px, 3vw, 40px) 10px 128px;
+    padding: 12px clamp(14px, 3vw, 40px) 10px 150px;
     grid-template-columns: minmax(0, 570px);
     grid-template-rows: auto auto auto;
     grid-template-areas: "track" "transport" "seek";
@@ -1760,12 +1773,12 @@ html { -webkit-tap-highlight-color: transparent; }
   .player-artwork-button {
     position: absolute;
     top: 50%;
-    left: 16px;
-    width: 96px;
-    height: 96px;
+    left: 10px;
+    width: 120px;
+    height: 120px;
     transform: translateY(-50%);
   }
   .player-artwork-shell { width: 100%; height: 100%; }
   .player-artwork-shell .artwork-placeholder { width: 42px; height: 42px; }
-  .artwork-viewer { top: 128px !important; bottom: 0 !important; left: clamp(176px, 17vw, 246px); }
+  .artwork-viewer { top: 140px !important; bottom: 0 !important; left: clamp(176px, 17vw, 246px); }
 }
