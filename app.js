@@ -921,8 +921,7 @@
     else state.artworkLinks.delete(track.id);
     const bound = state.artworkElements.get(track.id);
     const images = new Set(bound);
-    const albumImage = state.recentArtworkElements.get(recentAlbumPath(track));
-    if (albumImage) images.add(albumImage);
+    for (const image of state.recentArtworkElements.get(recentAlbumPath(track)) || []) images.add(image);
     for (const image of images) {
       const selectedId = image._flurbArtworkPending?.trackId || image._flurbArtworkId;
       if (!image.isConnected || (selectedId !== track.id && state.artworkLinks.has(selectedId))) continue;
@@ -1044,9 +1043,11 @@
       if (rect.height && rect.bottom > Math.max(0, list.top) && rect.top < Math.min(window.innerHeight, list.bottom)) ids.add(id);
     };
     for (const [id, images] of state.artworkElements) for (const image of images) collect(image, id);
-    for (const image of state.recentArtworkElements.values()) {
-      if (image._flurbArtworkId) collect(image, image._flurbArtworkId);
-      else if (image._flurbTrack) collect(image, image._flurbTrack.id);
+    for (const images of state.recentArtworkElements.values()) {
+      for (const image of images) {
+        const id = image._flurbArtworkId || image._flurbTrack?.id;
+        if (id) collect(image, id);
+      }
     }
     for (const id of ids) {
       if (!id || (!force && (state.artworkLoading.has(id) || !artworkCheckDue(id)))) continue;
@@ -1979,10 +1980,12 @@
   }
   const recentAlbumTiles = new Map();
   function recentAlbumTile(album) {
-    let tile = recentAlbumTiles.get(album.path);
+    const desktop = desktopLayout.matches;
+    // A manually ordered playlist can contain several separate runs of one album.
+    let tile = desktop ? null : recentAlbumTiles.get(album.path);
     if (!tile) {
       tile = makeRecentAlbumTile();
-      recentAlbumTiles.set(album.path, tile);
+      if (!desktop) recentAlbumTiles.set(album.path, tile);
     }
     const { item, button, image, title, artist } = tile;
     if (tile.album !== album) {
@@ -1997,7 +2000,9 @@
     item.classList.toggle("desktop-album-artwork", desktopLayout.matches);
     if (desktopLayout.matches) item.removeAttribute("role");
     else item.setAttribute("role", "listitem");
-    state.recentArtworkElements.set(album.path, image);
+    let images = state.recentArtworkElements.get(album.path);
+    if (!images) state.recentArtworkElements.set(album.path, images = new Set());
+    images.add(image);
     image._flurbArtworkMissing();
     return item;
   }
