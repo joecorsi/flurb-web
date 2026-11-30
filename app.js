@@ -139,7 +139,8 @@
     els.notice.classList.toggle("error", kind === "error");
   }
   function hideNotice() { els.notice.classList.remove("visible", "error"); }
-  function toast(message) {
+  function toast(message, kind = "info") {
+    els.toast.dataset.kind = kind;
     els.toast.textContent = message;
     els.toast.classList.add("visible");
     clearTimeout(state.toastTimer);
@@ -1693,9 +1694,9 @@
       const track = state.catalog.get(id);
       if (!track) return;
       const result = await addTrackToPlaylist(track, playlist);
-      if (result === "added") toast(`Added to ${playlist.name}`);
-      else if (result === "duplicate") toast(`Already in ${playlist.name}`);
-      else toast("Could not add this track to the playlist.");
+      if (result === "added") toast(`Added to ${playlist.name}`, "success");
+      else if (result === "duplicate") toast(`Already in ${playlist.name}`, "warning");
+      else toast("Could not add this track to the playlist.", "error");
     });
   }
   function updateDesktopNavigation() {
@@ -1733,10 +1734,12 @@
       $(".desktop-search").append(search);
       $(".desktop-settings").append(els.settingsButton);
       $(".player-track").append(els.nowAlbum);
+      els.player.append(els.toast);
     } else {
       $(".search-row").append(search);
       $(".action-row").prepend(els.settingsButton);
       els.nowPlayingLink.append(els.nowAlbum);
+      els.audio.after(els.toast);
     }
   }
   function catalogScroller() {
@@ -2126,7 +2129,7 @@
       ];
     });
     if (!saved || !created) return false;
-    if (track) toast(`Added to ${name}`);
+    if (track) toast(`Added to ${name}`, "success");
     else if (state.playlists.some((playlist) => playlist.id === id)) selectPlaylistView(id);
     return true;
   }
@@ -2202,7 +2205,7 @@
     els.playlistPickerList.removeAttribute("aria-busy");
     if (result === "added") {
       els.playlistPicker.close();
-      toast(`Added to ${playlist.name}`);
+      toast(`Added to ${playlist.name}`, "success");
       return;
     }
     els.playlistPickerMessage.classList.add("is-error");
