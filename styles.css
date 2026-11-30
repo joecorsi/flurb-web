@@ -1580,7 +1580,7 @@ html { -webkit-tap-highlight-color: transparent; }
   padding-block: 0 calc(1rem + var(--track-count-height));
 }
 
-.track-rows { padding-bottom: var(--letter-search-space, 0px); }
+.track-rows { padding-bottom: max(var(--letter-search-space, 0px), var(--playing-jump-space, 0px)); }
 
 
 .build-message { white-space: pre-wrap; }
@@ -1644,6 +1644,17 @@ html { -webkit-tap-highlight-color: transparent; }
   :is(.desktop-collection, .desktop-playlists) button[aria-current="true"],
   .desktop-playlists button.is-drop-target { color: #fff; background: #333; border-radius: 6px; }
   :is(.desktop-collection, .desktop-playlists) button svg { flex: 0 0 16px; width: 16px; height: 16px; }
+  .desktop-ordered-playlist {
+    display: grid;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    place-items: center;
+    border-radius: 4px;
+    background: #fff;
+    color: #171717;
+  }
+  .desktop-playlists button .desktop-ordered-playlist svg { width: 13px; height: 13px; }
   .desktop-playlists button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .app-shell > main { grid-area: library; min-width: 0; min-height: 0; overflow: hidden; }
@@ -1660,8 +1671,8 @@ html { -webkit-tap-highlight-color: transparent; }
   .track-list {
     --desktop-art-width: 140px;
     --desktop-date-width: 140px;
-    --desktop-track-columns: 36px var(--desktop-title-width, minmax(105px, 2fr)) 50px var(--desktop-duration-width, 54px) var(--desktop-artist-width, minmax(100px, 1.4fr)) var(--desktop-album-width, minmax(100px, 1.3fr)) var(--desktop-date-width);
-    --desktop-table-min: calc(var(--desktop-art-width) + 86px + var(--desktop-duration-width, 54px) + var(--desktop-title-width, 105px) + var(--desktop-artist-width, 100px) + var(--desktop-album-width, 100px) + var(--desktop-date-width));
+    --desktop-track-columns: 36px var(--desktop-title-width, minmax(80px, 2fr)) 50px var(--desktop-duration-width, 55px) var(--desktop-artist-width, minmax(70px, 1.4fr)) var(--desktop-album-width, minmax(70px, 1.3fr)) var(--desktop-date-width);
+    --desktop-table-min: calc(var(--desktop-art-width) + 86px + var(--desktop-duration-width, 55px) + var(--desktop-title-width, 80px) + var(--desktop-artist-width, 70px) + var(--desktop-album-width, 70px) + var(--desktop-date-width));
     --desktop-columns: var(--desktop-art-width) var(--desktop-track-columns);
     position: relative;
     inset: auto;
@@ -1731,6 +1742,10 @@ html { -webkit-tap-highlight-color: transparent; }
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .desktop-track-number { position: relative; text-align: right; }
+  .desktop-track-speaker { position: absolute; inset: 0 auto 0 3px; display: grid; place-items: center; }
+  .desktop-track-speaker[hidden] { display: none; }
+  .desktop-track-speaker svg { width: 13px; height: 13px; }
   .track-row .track-name { font-size: .81rem; font-weight: 400; }
   .track-row .track-actions { justify-content: center; }
   .track-row .track-more { display: none !important; }

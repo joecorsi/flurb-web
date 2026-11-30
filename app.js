@@ -859,7 +859,7 @@
   }
   function updateTrackRowTitle(row, track) {
     const title = trackTitle(track);
-    const playing = Boolean(row.querySelector(".playing-speaker"));
+    const playing = Boolean(row.querySelector(".playing-speaker, .desktop-track-speaker:not([hidden])"));
     row.setAttribute("aria-label", `${playing ? "Now playing" : "Play"} ${title}`);
     row.querySelector(".track-name").textContent = title;
     row.querySelector(".track-favorite").setAttribute("aria-label",
@@ -1565,45 +1565,91 @@
     desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks, albumGroups };
     return tracks;
   }
-  const desktopColumnMinimum = { title: 105, duration: 54, artist: 100, album: 100 };
-  function setDesktopColumnWidth(field, width, save = false) {
-    if (!Number.isFinite(width)) return;
-    const size = Math.round(Math.min(1600, Math.max(desktopColumnMinimum[field], width)));
-    els.trackList.style.setProperty(`--desktop-${field}-width`, `${size}px`);
-    if (save) {
-      try { localStorage.setItem(`flurb.desktopColumn.${field}`, String(size)); } catch (_) {}
+  const desktopColumnMinimum = { title: 80, duration: 55, artist: 70, album: 70 };
+  const desktopColumnDonors = { title: ["artist", "album"], duration: ["artist", "album"],
+    artist: ["album", "title"], album: ["artist", "title"] };
+  const desktopColumnFields = Object.keys(desktopColumnMinimum);
+  function applyDesktopWidths(widths, save = false) {
+    for (const field of desktopColumnFields) {
+      els.trackList.style.setProperty(`--desktop-${field}-width`, `${widths[field]}px`);
+      if (save) {
+        try { localStorage.setItem(`flurb.desktopColumn.${field}`, String(widths[field])); } catch (_) {}
+      }
     }
+  }
+  function resizeDesktopColumn(original, field, delta) {
+    const widths = { ...original };
+    const donors = desktopColumnDonors[field];
+    if (delta >= 0) {
+      for (const donor of donors) {
+        const take = Math.min(delta, Math.max(0, widths[donor] - desktopColumnMinimum[donor]));
+        widths[donor] -= take;
+        widths[field] += take;
+        delta -= take;
+      }
+    } else {
+      const give = Math.min(-delta, Math.max(0, widths[field] - desktopColumnMinimum[field]));
+      widths[field] -= give;
+      widths[donors[0]] += give;
+    }
+    return widths;
   }
   function desktopTrackDate(track) {
     const added = addedDate(track);
     return Number.isFinite(added) ? desktopDate.format(new Date((added + APPLE_EPOCH_OFFSET) * 1000)) : "";
   }
   function installDesktopColumnResize() {
-    for (const handle of document.querySelectorAll("[data-resize-column]")) {
+    const handles = [...document.querySelectorAll("[data-resize-column]")];
+    const measure = () => Object.fromEntries(handles.map(handle =>
+      [handle.dataset.resizeColumn, handle.parentElement.getBoundingClientRect().width]));
+    let preferred;
+    try {
+      const saved = Object.fromEntries(desktopColumnFields.map(field =>
+        [field, Number(localStorage.getItem(`flurb.desktopColumn.${field}`))]));
+      if (desktopColumnFields.every(field => saved[field] >= desktopColumnMinimum[field] && Number.isFinite(saved[field]))) preferred = saved;
+    } catch (_) {}
+    if ("ResizeObserver" in window) new ResizeObserver(() => {
+      if (!preferred || !desktopLayout.matches) return;
+      const headings = $(".desktop-table-heading");
+      const fixed = [...headings.children].filter(cell => !cell.classList.contains("desktop-resizable-column"))
+        .reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
+      const floor = Object.values(desktopColumnMinimum).reduce((sum, value) => sum + value, 0);
+      const available = Math.max(floor, els.trackList.clientWidth - fixed);
+      const total = desktopColumnFields.reduce((sum, field) => sum + preferred[field], 0);
+      const widths = { ...preferred };
+      if (total > available && total > floor) {
+        const scale = (available - floor) / (total - floor);
+        for (const field of desktopColumnFields) widths[field] = desktopColumnMinimum[field] +
+          (preferred[field] - desktopColumnMinimum[field]) * scale;
+      } else widths.album += available - total;
+      applyDesktopWidths(widths);
+    }).observe(els.trackList);
+    for (const handle of handles) {
       const field = handle.dataset.resizeColumn;
-      try {
-        const saved = localStorage.getItem(`flurb.desktopColumn.${field}`);
-        if (saved !== null) setDesktopColumnWidth(field, Number(saved));
-      } catch (_) {}
       let drag;
-      const cell = handle.parentElement;
       handle.addEventListener("pointerdown", event => {
         if (event.button !== 0) return;
-        drag = { id: event.pointerId, x: event.clientX, width: cell.getBoundingClientRect().width };
+        drag = { id: event.pointerId, x: event.clientX, widths: measure() };
         handle.setPointerCapture(event.pointerId);
         event.preventDefault();
       });
       handle.addEventListener("pointermove", event => {
-        if (drag?.id === event.pointerId) setDesktopColumnWidth(field, drag.width + event.clientX - drag.x);
+        if (drag?.id !== event.pointerId) return;
+        const delta = (event.clientX - drag.x) * (field === "album" ? -1 : 1);
+        applyDesktopWidths(resizeDesktopColumn(drag.widths, field, delta));
       });
       handle.addEventListener("lostpointercapture", () => {
-        if (drag) setDesktopColumnWidth(field, cell.getBoundingClientRect().width, true);
+        if (drag) {
+          preferred = measure();
+          applyDesktopWidths(preferred, true);
+        }
         drag = null;
       });
       handle.addEventListener("keydown", event => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
-        setDesktopColumnWidth(field, cell.getBoundingClientRect().width + (event.key === "ArrowRight" ? 12 : -12), true);
+        preferred = resizeDesktopColumn(measure(), field, event.key === "ArrowRight" ? 12 : -12);
+        applyDesktopWidths(preferred, true);
       });
     }
   }
@@ -1652,7 +1698,10 @@
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.playlistId = playlist.id;
-        button.innerHTML = '<i data-lucide="list-music" aria-hidden="true"></i><span></span>';
+        const ordered = !playlist.smart_rule && playlist.manual_order != null;
+        button.innerHTML = ordered
+          ? '<span class="desktop-ordered-playlist" aria-label="Saved playlist order"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><path d="m2 4 1-1v4M2 7h2M2 10c0-1 2-1 2 0s-2 2-2 3h2M7 4h7M7 8h7M7 12h7"/></svg></span><span></span>'
+          : '<i data-lucide="list-music" aria-hidden="true"></i><span></span>';
         button.lastElementChild.textContent = playlist.name;
         button.addEventListener("click", () => {
           if (state.viewMode !== "playlists") setViewMode("playlists");
@@ -1927,6 +1976,7 @@
     state.artworkElements.clear();
     state.recentArtworkElements.clear();
     els.tableBody.replaceChildren();
+    els.tableBody.style.removeProperty("--playing-jump-space");
     const isLetterSearch = els.search.value.trim() && state.folderPath === CATALOG_ROOT &&
       (state.viewMode === "library" || (state.viewMode === "playlists" && !state.activePlaylistId));
     if (!isLetterSearch) els.tableBody.style.removeProperty("--letter-search-space");
@@ -2269,7 +2319,14 @@
         return element;
       };
       if (!grouped) row.append(artworkShell);
-      row.append(cell(track.track_number || ""), copy, actions,
+      const number = cell(track.track_number || "");
+      number.classList.add("desktop-track-number");
+      const speaker = document.createElement("span");
+      speaker.className = "desktop-track-speaker";
+      speaker.hidden = !isPlaying;
+      speaker.innerHTML = '<i data-lucide="volume-2" aria-hidden="true"></i>';
+      number.prepend(speaker);
+      row.append(number, copy, actions,
         cell(formatTime(Number(track.duration))), cell(playerArtist(track)), cell(playerAlbum(track)),
         cell(desktopTrackDate(track)));
     } else row.append(artworkShell, copy, actions);
@@ -2321,7 +2378,11 @@
       const selected = track.id === current;
       const playing = selected && !els.audio.paused && !els.audio.ended;
       row.classList.toggle("is-playing", selected);
-      if (row.classList.contains("desktop-group-track")) continue;
+      if (row.classList.contains("desktop-group-track")) {
+        row.querySelector(".desktop-track-speaker").hidden = !playing;
+        updateTrackRowTitle(row, track);
+        continue;
+      }
       const shell = row.querySelector(".track-artwork-shell");
       if (shell.classList.contains("playing-speaker") === playing) continue;
       const oldImage = shell.querySelector("img");
@@ -2845,7 +2906,39 @@
       if (tappedTrack) { event.preventDefault(); event.stopImmediatePropagation(); }
     }
   }, true);
+  function jumpToPlayingTrack() {
+    const track = state.current && state.catalog.get(state.current.id);
+    if (!desktopLayout.matches || !track) return false;
+    if (!desktopTracks().some(candidate => candidate.id === track.id)) {
+      history.replaceState({ ...history.state, flurbView: captureView() }, "", location.href);
+      restoreView({ view: "library", path: CATALOG_ROOT, playlistId: null, recentGridReturn: null,
+        query: "", searchScroll: null, limit: 100 });
+      history.pushState({ flurbView: captureView() }, "", location.href);
+    }
+    desktopTracks();
+    const index = desktopTrackCache.albumGroups.findIndex(group => group.tracks.some(candidate => candidate.id === track.id));
+    if (index >= state.displayLimit) {
+      state.displayLimit = index + 1;
+      renderTracks(false);
+    }
+    const row = els.tableBody.querySelector(`.track-row[data-track-id="${CSS.escape(track.id)}"]`);
+    if (!row) return false;
+    const scroller = catalogScroller();
+    const header = $(".desktop-table-heading");
+    const below = els.tableBody.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+    const extra = Math.max(0, scroller.clientHeight - header.offsetHeight - below);
+    if (extra) els.tableBody.style.setProperty("--playing-jump-space", `${Math.ceil(extra)}px`);
+    const top = scroller.scrollTop + row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - header.offsetHeight;
+    scroller.scrollTo({ top, behavior: "instant" });
+    selectDesktopTrack(row, track);
+    return true;
+  }
   document.addEventListener("keydown", (event) => {
+    if (event.code === "KeyL" && (event.metaKey || event.altKey) && !event.ctrlKey && !event.shiftKey &&
+        els.artworkViewer.hidden && els.settingsOverlay.hidden && jumpToPlayingTrack()) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Escape" && !els.artworkViewer.hidden) { closeArtworkViewer(); return; }
     if (event.key === "Escape" && !els.settingsOverlay.hidden) { closeSettings(); return; }
     if (event.key === "Escape" && !els.viewMenu.hidden) {
