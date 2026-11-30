@@ -1959,7 +1959,15 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .desktop-sync-status svg { width: 16px; height: 16px; }
   .desktop-sync-status:not([data-phase="synced"]) .cloud-check { display: none; }
-  .desktop-sync-status[data-phase="syncing"] > svg { display: none; }
+  .desktop-sync-status[data-phase="syncing"] > svg,
+  .desktop-sync-status:not([data-phase="downloading"]) .desktop-download-ring { display: none; }
+  .desktop-sync-status .desktop-download-ring {
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    color: var(--lime);
+  }
+  .desktop-sync-status[data-phase="downloading"] .lucide-cloud-status { width: 13px; height: 13px; }
   .desktop-table-heading, .track-rows .track-row {
     display: grid !important;
     grid-template-columns: var(--desktop-columns);
@@ -2019,7 +2027,14 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .desktop-table-heading [data-track-sort="number"] { justify-content: center; }
   .desktop-track-number { position: relative; text-align: center; }
-  .track-row .track-copy { display: block; text-align: left; }
+  .track-row .track-copy {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+  }
+  .track-row .track-copy .track-name { flex: 1; min-width: 0; }
   .desktop-track-speaker { position: absolute; inset: 0 12px 0 auto; display: grid; place-items: center; }
   .desktop-track-speaker[hidden] { display: none; }
   .desktop-track-speaker svg { width: 13px; height: 13px; }

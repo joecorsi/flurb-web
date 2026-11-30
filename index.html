@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=offline-size-1">
+  <link rel="stylesheet" href="./styles.css?v=desktop-offline-1">
   <script src="./turso-sync.js?v=sync-pipeline-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=2" defer></script>
   <script src="./visualizer.js?v=2" defer></script>
-  <script src="./app.js?v=stream-sync-1" defer></script>
+  <script src="./app.js?v=desktop-offline-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -69,6 +69,10 @@
               <span class="desktop-sync-status" id="desktop-sync-status" role="status">
                 <i data-lucide="cloud-status" aria-hidden="true"></i>
                 <span class="settings-sync-spinner" aria-hidden="true"></span>
+                <svg class="desktop-download-ring" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+                  <circle cx="13" cy="13" r="11" stroke="#41354b" stroke-width="2"/>
+                  <circle id="desktop-download-meter" cx="13" cy="13" r="11" pathLength="100" stroke="currentColor" stroke-width="2" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 13 13)"/>
+                </svg>
                 <span class="sr-only" id="desktop-sync-label"></span>
               </span>
             </div>
@@ -136,7 +140,7 @@
       <button class="settings-scrim" type="button" aria-label="Close settings" data-close-settings></button>
       <section class="settings-dialog" role="dialog" aria-modal="true" aria-label="Flurb settings">
         <header class="settings-dialog-header"><strong>Settings</strong><button class="icon-button settings-close" id="settings-close" type="button" aria-label="Close settings"><i data-lucide="x" aria-hidden="true"></i></button></header>
-        <iframe class="settings-frame" id="settings-frame" data-src="./settings.html?embedded=1&v=offline-size-1" title="Flurb settings"></iframe>
+        <iframe class="settings-frame" id="settings-frame" data-src="./settings.html?embedded=1&v=desktop-offline-1" title="Flurb settings"></iframe>
       </section>
     </div>
     <dialog class="playlist-picker" id="playlist-picker" aria-labelledby="playlist-picker-title">

@@ -1069,6 +1069,7 @@
   let offlineDownload;
   let offlineSaved = new Set();
   let offlineBytes = 0;
+  let offlineCompletionPending = false;
   let offlineClear;
   let offlineRetryAt = Infinity;
   let offlineStatus = { phase: "off", saved: 0, total: 0 };
@@ -1113,7 +1114,15 @@
     offlinePlayerBar.max = total || 1;
     offlinePlayerBar.value = offlineStatus.saved;
     offlinePlayerProgress.hidden = phase !== "downloading" || !total;
+    updateDesktopSyncIndicator();
     sendOfflineStatus();
+  }
+  function announceOfflineCompletion() {
+    const { phase, saved, total } = offlineStatus;
+    if (!offlineCompletionPending || document.hidden || !offlinePlan?.enabled ||
+        phase !== "ready" || total === 0 || saved !== total) return;
+    offlineCompletionPending = false;
+    toast("Recently Added tracks are ready for offline playback.", "success");
   }
   function configureOfflineAudio(enabled = localStorage.getItem(FlurbOfflineAudio.preference) === "on") {
     const connected = Boolean(state.cloud && state.token && state.libraryFolder);
@@ -1131,7 +1140,11 @@
         previous.online === online && previous.tracks.size === tracks.size &&
         [...tracks.keys()].every((key) => previous.tracks.has(key)) && Date.now() < offlineRetryAt) return;
     offlinePlan = { enabled, connected, waiting, tracks, online };
-    if (!enabled || !connected || !online || !tracks.size) offlinePlayerProgress.hidden = true;
+    if (!enabled) offlineCompletionPending = false;
+    if (!enabled || !connected || !online || !tracks.size) {
+      offlinePlayerProgress.hidden = true;
+      updateDesktopSyncIndicator();
+    }
     if (offlineDownload && (!tracks.has(offlineDownload.key) || !offlinePlan.online)) offlineDownload.controller.abort();
     if (!enabled && previous?.enabled !== false) {
       // Queue deletion immediately so a quick re-enable cannot keep the old cache.
@@ -1196,6 +1209,7 @@
                 if (offlinePlan.tracks.has(key)) {
                   saved.add(key);
                   offlineBytes += blob.size;
+                  offlineCompletionPending = true;
                   updateSavedIcons();
                 }
               } catch (error) {
@@ -1210,9 +1224,7 @@
           if (handled !== offlinePlan) continue;
           if (phase === "retry") offlineRetryAt = Date.now() + 60000;
           setOfflineStatus(phase, tracks.size);
-          if (phase === "ready" && needsDownloads && saved.size === tracks.size && !desktopLayout.matches) {
-            toast("Recently Added tracks are ready for offline playback.", "success");
-          }
+          announceOfflineCompletion();
         } catch (_) {
           if (handled === offlinePlan) setOfflineStatus("error", tracks.size);
         }
@@ -1358,12 +1370,19 @@
     paused: "Turso sync paused",
     offline: "Turso offline"
   };
-  function sendCloudStatus() {
+  function updateDesktopSyncIndicator() {
     const status = $("#desktop-sync-status");
-    const label = cloudStatusLabels[state.cloudPhase] || "Turso is not connected";
-    status.dataset.phase = state.cloudPhase;
+    const downloading = !offlinePlayerProgress.hidden;
+    const { saved, total } = offlineStatus;
+    const label = downloading ? `Downloading offline audio: ${saved} of ${total} tracks saved`
+      : cloudStatusLabels[state.cloudPhase] || "Turso is not connected";
+    status.dataset.phase = downloading ? "downloading" : state.cloudPhase;
     status.title = label;
     $("#desktop-sync-label").textContent = label;
+    $("#desktop-download-meter").setAttribute("stroke-dashoffset", downloading ? String(100 * (1 - saved / total)) : "100");
+  }
+  function sendCloudStatus() {
+    updateDesktopSyncIndicator();
     if (els.settingsOverlay.hidden) return;
     $("#settings-frame").contentWindow?.postMessage({
       type: "flurb-turso-status",
@@ -2807,7 +2826,9 @@
     saved.title = "Saved offline";
     saved.innerHTML = savedIcon;
     saved.hidden = !isSavedOffline(track);
-    actions.append(saved, favorite);
+    if (desktopLayout.matches) copy.append(saved);
+    else actions.append(saved);
+    actions.append(favorite);
     if (!desktopLayout.matches) {
       const overflow = document.createElement("div"); overflow.className = "track-overflow";
       const more = document.createElement("button"); more.type = "button"; more.className = "icon-button track-more"; more.innerHTML = '<i data-lucide="ellipsis" aria-hidden="true"></i>';
@@ -3682,6 +3703,7 @@
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
+    announceOfflineCompletion();
     syncCloud();
     checkVisibleArtwork();
   });
