@@ -452,7 +452,7 @@
     history.replaceState({ flurbRootGuard: true }, "", location.href);
     loadLibraryFolder();
   }
-  const supportsArtwork = (track) => /\.(mp3|flac)$/i.test(track.name);
+  const supportsArtwork = (track) => /\.(mp3|flac|m4a)$/i.test(track.name);
   function renderBreadcrumbs() {
     els.breadcrumbs.replaceChildren();
     const scroller = document.createElement("span");
@@ -776,10 +776,10 @@
     if (!mime.startsWith("image/") || imageEnd <= imageStart || imageEnd > data.byteLength) return null;
     return { type: data.getUint32(0), cover: new Blob([bytes.subarray(imageStart, imageEnd)], { type: mime }) };
   }
-  async function readFlacArtwork(track, path, onRevision) {
+  function artworkRangeReader(track, path, onRevision) {
     let start = 0;
     let bytes = new Uint8Array();
-    async function read(offset, length) {
+    return async (offset, length) => {
       if (offset < start || offset + length > start + bytes.length) {
         const response = await fetchTrackFile(track, `bytes=${offset}-${offset + Math.max(length, ARTWORK_HEADER_BYTES) - 1}`, false, path);
         onRevision(artworkRevision(response));
@@ -787,7 +787,10 @@
         start = response.status === 206 ? offset : 0;
       }
       return bytes.subarray(offset - start, offset - start + length);
-    }
+    };
+  }
+  async function readFlacArtwork(track, path, onRevision) {
+    const read = artworkRangeReader(track, path, onRevision);
     const magic = await read(0, 4);
     if (String.fromCharCode(...magic) !== "fLaC") return null;
     let offset = 4;
@@ -806,6 +809,53 @@
       offset += 4 + size;
     }
     return alternate;
+  }
+  async function readM4aArtwork(track, path, onRevision) {
+    const read = artworkRangeReader(track, path, onRevision);
+    async function findBox(type, start, end = Infinity) {
+      for (let offset = start, count = 0; offset + 8 <= end && count < 1024; count += 1) {
+        const bytes = await read(offset, 16);
+        if (bytes.length < 8) return null;
+        const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        let size = header.getUint32(0);
+        let headerSize = 8;
+        if (size === 1) {
+          if (bytes.length < 16) return null;
+          size = Number(header.getBigUint64(8));
+          headerSize = 16;
+        } else if (size === 0) size = end - offset;
+        const next = offset + size;
+        if (!Number.isSafeInteger(next) || size < headerSize || next > end) return null;
+        if (String.fromCharCode(...bytes.subarray(4, 8)) === type) return { start: offset + headerSize, end: next };
+        offset = next;
+      }
+      return null;
+    }
+    const movie = await findBox("moov", 0);
+    if (!movie) return null;
+    const userData = await findBox("udta", movie.start, movie.end);
+    const metadata = (userData && await findBox("meta", userData.start, userData.end)) ||
+      await findBox("meta", movie.start, movie.end);
+    if (!metadata) return null;
+    const list = await findBox("ilst", metadata.start + 4, metadata.end);
+    if (!list) return null;
+    const cover = await findBox("covr", list.start, list.end);
+    if (!cover) return null;
+    for (let offset = cover.start; offset < cover.end;) {
+      const data = await findBox("data", offset, cover.end);
+      if (!data) return null;
+      offset = data.end;
+      const length = data.end - data.start - 8;
+      if (length <= 0 || length > 16 * 1024 * 1024) continue;
+      const header = await read(data.start, 8);
+      if (header.length !== 8) continue;
+      const type = new DataView(header.buffer, header.byteOffset, 8).getUint32(0) & 0xffffff;
+      const mime = { 13: "image/jpeg", 14: "image/png", 27: "image/bmp" }[type];
+      if (!mime) continue;
+      const image = await read(data.start + 8, length);
+      if (image.length === length) return new Blob([image], { type: mime });
+    }
+    return null;
   }
   function updateTrackRowTitle(row, track) {
     const title = trackTitle(track);
@@ -923,7 +973,8 @@
         return;
       }
     }
-    const readArtwork = /\.flac$/i.test(track.name) ? readFlacArtwork : readMp3Artwork;
+    const extension = track.name.split(".").at(-1).toLowerCase();
+    const readArtwork = { flac: readFlacArtwork, mp3: readMp3Artwork, m4a: readM4aArtwork }[extension];
     const cover = await readArtwork(track, path, (value) => { if (value) revision = value; });
     if (!isCurrent()) return;
     state.completedMetadata.add(track.id);
@@ -1514,7 +1565,7 @@
     desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks, albumGroups };
     return tracks;
   }
-  const desktopColumnMinimum = { title: 105, artist: 100, album: 100 };
+  const desktopColumnMinimum = { title: 105, duration: 54, artist: 100, album: 100 };
   function setDesktopColumnWidth(field, width, save = false) {
     if (!Number.isFinite(width)) return;
     const size = Math.round(Math.min(1600, Math.max(desktopColumnMinimum[field], width)));
@@ -1526,18 +1577,6 @@
   function desktopTrackDate(track) {
     const added = addedDate(track);
     return Number.isFinite(added) ? desktopDate.format(new Date((added + APPLE_EPOCH_OFFSET) * 1000)) : "";
-  }
-  function sizeDesktopDateColumn(tracks) {
-    if (!desktopTrackCache.dateWidth) {
-      const context = document.createElement("canvas").getContext("2d");
-      if (!context) return;
-      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      context.font = `${root * .79}px ${getComputedStyle(els.trackList).fontFamily}`;
-      let width = context.measureText("Date added").width;
-      for (const track of tracks) width = Math.max(width, context.measureText(desktopTrackDate(track)).width);
-      desktopTrackCache.dateWidth = Math.ceil(width + 16);
-    }
-    els.trackList.style.setProperty("--desktop-date-width", `${desktopTrackCache.dateWidth}px`);
   }
   function installDesktopColumnResize() {
     for (const handle of document.querySelectorAll("[data-resize-column]")) {
@@ -1905,7 +1944,6 @@
     const query = els.search.value.trim().toLocaleLowerCase();
     if (desktopLayout.matches) {
       const tracks = desktopTracks();
-      sizeDesktopDateColumn(tracks);
       const sort = desktopSort.get(activeScrollKey);
       for (const button of document.querySelectorAll("[data-track-sort]")) {
         button.dataset.direction = sort?.field === button.dataset.trackSort ? String(sort.direction) : "";
@@ -3006,7 +3044,6 @@
   els.next.addEventListener("click", () => playNext(1));
   els.shuffle.addEventListener("click", () => {
     setShuffle(!state.shuffle);
-    toast(`Shuffle ${state.shuffle ? "on" : "off"}`);
   });
   els.repeat.addEventListener("click", () => {
     state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off";
@@ -3017,7 +3054,6 @@
     renderLucideIcons(els.repeat);
     els.audio.loop = state.repeat === "one";
     prepareNextTrack();
-    toast(`Repeat ${state.repeat}`);
   });
   els.nowFavorite.addEventListener("click", () => { if (state.current) toggleFavorite(state.current); });
   els.progress.addEventListener("input", () => {
