@@ -863,7 +863,7 @@
     row.querySelector(".track-name").textContent = title;
     row.querySelector(".track-favorite").setAttribute("aria-label",
       state.favorites.has(track.id) ? `Remove ${title} from favorites` : `Favorite ${title}`);
-    row.querySelector(".track-more").setAttribute("aria-label", `More actions for ${title}`);
+    row.querySelector(".track-more")?.setAttribute("aria-label", `More actions for ${title}`);
   }
   function isRecentlyAddedGrid() {
     return Boolean(state.cloudSnapshot && state.viewMode === "recent" && state.folderPath === CATALOG_ROOT);
@@ -1985,6 +1985,7 @@
     els.trackCount.textContent = viewTotals.text;
   }
   function renderTracks(scrollSearch = true) {
+    closeDesktopTrackMenu();
     updateTransport();
     updateViewTotals();
     setLibraryLoading(false);
@@ -2171,6 +2172,56 @@
     });
     return saved ? result : "failed";
   }
+  const desktopTrackMenu = $("#desktop-track-menu");
+  const desktopRemoveTrack = $("#desktop-remove-track");
+  const desktopShowAlbum = $("#desktop-show-album");
+  let desktopMenuTarget = null;
+
+  function closeDesktopTrackMenu() {
+    desktopTrackMenu.hidden = true;
+    desktopMenuTarget = null;
+  }
+
+  function openDesktopTrackMenu(event, track) {
+    const playlist = state.viewMode === "playlists"
+      ? state.playlists.find(item => item.id === state.activePlaylistId && !item.smart_rule)
+      : null;
+    desktopMenuTarget = { track, playlist };
+    desktopRemoveTrack.hidden = !playlist;
+    desktopTrackMenu.hidden = false;
+    const { width, height } = desktopTrackMenu.getBoundingClientRect();
+    desktopTrackMenu.style.left = `${Math.max(4, Math.min(event.clientX, window.innerWidth - width - 4))}px`;
+    desktopTrackMenu.style.top = `${Math.max(4, Math.min(event.clientY, window.innerHeight - height - 4))}px`;
+  }
+
+  desktopShowAlbum.addEventListener("click", () => {
+    const { track } = desktopMenuTarget;
+    closeDesktopTrackMenu();
+    showAlbumInLibrary(track);
+  });
+
+  desktopRemoveTrack.addEventListener("click", async () => {
+    const { track, playlist } = desktopMenuTarget;
+    closeDesktopTrackMenu();
+    let removed = false;
+    const saved = await editCloud(cache => {
+      const current = cache.playlists.get(playlist.id);
+      const tracks = cache.members.get(playlist.id);
+      if (!current || current.smart_rule || !tracks?.includes(track.id)) return [];
+      removed = true;
+      return [
+        { kind: "members", key: playlist.id, patch: { tracks: tracks.filter(id => id !== track.id) } },
+        playlistModified(playlist.id, appleTimestamp())
+      ];
+    });
+    if (saved && removed) toast(`Removed from ${playlist.name}`, "success");
+  });
+
+  document.addEventListener("pointerdown", event => {
+    if (!desktopTrackMenu.contains(event.target)) closeDesktopTrackMenu();
+  });
+  els.trackList.addEventListener("scroll", closeDesktopTrackMenu);
+
   let playlistPickerTrack = null;
   let playlistPickerBusy = false;
 
@@ -2291,35 +2342,6 @@
     favorite.className = `icon-button track-favorite${state.favorites.has(track.id) ? " active" : ""}`;
     favorite.innerHTML = '<i data-lucide="heart" aria-hidden="true"></i>';
     favorite.addEventListener("click", (event) => { event.stopPropagation(); toggleFavorite(track); });
-    const overflow = document.createElement("div"); overflow.className = "track-overflow";
-    const more = document.createElement("button"); more.type = "button"; more.className = "icon-button track-more"; more.innerHTML = '<i data-lucide="ellipsis" aria-hidden="true"></i>';
-    const menu = document.createElement("div"); menu.className = "track-overflow-menu"; menu.hidden = true;
-    const add = document.createElement("button"); add.type = "button"; add.textContent = "Add to playlist";
-    add.addEventListener("click", (event) => {
-      event.stopPropagation();
-      menu.hidden = true;
-      openPlaylistPicker(track);
-    });
-    const album = document.createElement("button");
-    album.type = "button";
-    album.textContent = "Show album in library";
-    album.addEventListener("click", (event) => {
-      event.stopPropagation();
-      menu.hidden = true;
-      showAlbumInLibrary(track);
-    });
-    menu.append(add, album);
-    more.addEventListener("click", (event) => {
-      event.stopPropagation();
-      document.querySelectorAll(".track-overflow-menu").forEach((other) => { if (other !== menu) other.hidden = true; });
-      menu.hidden = !menu.hidden;
-      menu.classList.remove("opens-up");
-      if (!menu.hidden && menu.getBoundingClientRect().bottom > (desktopLayout.matches
-        ? els.trackList.getBoundingClientRect().bottom : Math.min(window.innerHeight, els.player.getBoundingClientRect().top))) {
-        menu.classList.add("opens-up");
-      }
-    });
-    overflow.append(more, menu);
     const saved = document.createElement("span");
     saved.className = "track-saved";
     saved.setAttribute("role", "img");
@@ -2327,7 +2349,38 @@
     saved.title = "Saved offline";
     saved.innerHTML = savedIcon;
     saved.hidden = !isSavedOffline(track);
-    actions.append(saved, favorite, overflow);
+    actions.append(saved, favorite);
+    if (!desktopLayout.matches) {
+      const overflow = document.createElement("div"); overflow.className = "track-overflow";
+      const more = document.createElement("button"); more.type = "button"; more.className = "icon-button track-more"; more.innerHTML = '<i data-lucide="ellipsis" aria-hidden="true"></i>';
+      const menu = document.createElement("div"); menu.className = "track-overflow-menu"; menu.hidden = true;
+      const add = document.createElement("button"); add.type = "button"; add.textContent = "Add to playlist";
+      add.addEventListener("click", (event) => {
+        event.stopPropagation();
+        menu.hidden = true;
+        openPlaylistPicker(track);
+      });
+      const album = document.createElement("button");
+      album.type = "button";
+      album.textContent = "Show album in library";
+      album.addEventListener("click", (event) => {
+        event.stopPropagation();
+        menu.hidden = true;
+        showAlbumInLibrary(track);
+      });
+      menu.append(add, album);
+      more.addEventListener("click", (event) => {
+        event.stopPropagation();
+        document.querySelectorAll(".track-overflow-menu").forEach((other) => { if (other !== menu) other.hidden = true; });
+        menu.hidden = !menu.hidden;
+        menu.classList.remove("opens-up");
+        if (!menu.hidden && menu.getBoundingClientRect().bottom > Math.min(window.innerHeight, els.player.getBoundingClientRect().top)) {
+          menu.classList.add("opens-up");
+        }
+      });
+      overflow.append(more, menu);
+      actions.append(overflow);
+    }
     if (desktopLayout.matches) {
       const cell = (value) => {
         const element = document.createElement("span");
@@ -2373,9 +2426,9 @@
       if (!event.target.closest("button")) playTrack(track);
     });
     if (desktopLayout.matches) row.addEventListener("contextmenu", (event) => {
-      if (event.target.closest("button")) return;
       event.preventDefault();
-      more.click();
+      selectDesktopTrack(row, track);
+      openDesktopTrackMenu(event, track);
     });
     row.addEventListener("keydown", (event) => {
       if ((event.key === "Enter" || event.key === " ") && event.target === row) {
@@ -2916,7 +2969,7 @@
       event.stopImmediatePropagation();
       return;
     }
-    const openTrackMenus = document.querySelectorAll(".track-overflow-menu:not([hidden])");
+    const openTrackMenus = document.querySelectorAll(".track-overflow > .track-overflow-menu:not([hidden])");
     if (openTrackMenus.length && !event.target.closest(".track-overflow")) {
       const tappedTrack = event.target.closest(".track-row");
       openTrackMenus.forEach((menu) => { menu.hidden = true; });
@@ -2956,6 +3009,7 @@
       event.preventDefault();
       return;
     }
+    if (event.key === "Escape" && !desktopTrackMenu.hidden) { closeDesktopTrackMenu(); return; }
     if (event.key === "Escape" && !els.artworkViewer.hidden) { closeArtworkViewer(); return; }
     if (event.key === "Escape" && !els.settingsOverlay.hidden) { closeSettings(); return; }
     if (event.key === "Escape" && !els.viewMenu.hidden) {
