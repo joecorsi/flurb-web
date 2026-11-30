@@ -1640,7 +1640,7 @@ html { -webkit-tap-highlight-color: transparent; }
   padding-block: 0 calc(1rem + var(--track-count-height));
 }
 
-.track-rows { padding-bottom: max(var(--letter-search-space, 0px), var(--playing-jump-space, 0px)); }
+.track-rows { padding-bottom: var(--letter-search-space, 0px); }
 
 
 .build-message { white-space: pre-wrap; }

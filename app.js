@@ -2123,7 +2123,6 @@
     state.artworkElements.clear();
     state.recentArtworkElements.clear();
     els.tableBody.replaceChildren();
-    els.tableBody.style.removeProperty("--playing-jump-space");
     const isLetterSearch = els.search.value.trim() && state.folderPath === CATALOG_ROOT &&
       (state.viewMode === "library" || (state.viewMode === "playlists" && !state.activePlaylistId));
     if (!isLetterSearch) els.tableBody.style.removeProperty("--letter-search-space");
@@ -3536,11 +3535,9 @@
     const row = desktopRowForTrack(track);
     if (!row) return false;
     const scroller = catalogScroller();
-    const below = els.tableBody.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
-    const extra = Math.max(0, scroller.clientHeight - below);
-    if (extra) els.tableBody.style.setProperty("--playing-jump-space", `${Math.ceil(extra)}px`);
     const top = scroller.scrollTop + row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    scroller.scrollTo({ top, behavior: "instant" });
+    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    scroller.scrollTo({ top: Math.min(top, maxScroll), behavior: "instant" });
     selectDesktopTrack(row, track);
     return true;
   }
