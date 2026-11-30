@@ -1500,18 +1500,17 @@
       const right = desktopTrackValue(b, sort.field);
       return sort.direction * (left === right ? 0 : typeof left === "number" ? left - right : compareTrackNames(left, right));
     });
-    if (isRecentlyAddedGrid()) {
-      const albums = new Map(recentAlbums("").map(album => [album.path, album]));
-      const groups = new Map();
-      for (const track of tracks) {
-        const path = recentAlbumPath(track);
-        if (!groups.has(path)) groups.set(path, { album: albums.get(path), tracks: [] });
-        groups.get(path).tracks.push(track);
-      }
-      const albumGroups = [...groups.values()];
-      tracks = albumGroups.flatMap(group => group.tracks);
-      desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks, albumGroups };
-    } else desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks };
+    state.recentAlbumCache ??= buildRecentAlbums();
+    const albums = new Map(state.recentAlbumCache.map(album => [album.path, album]));
+    const groups = new Map();
+    for (const track of tracks) {
+      const path = recentAlbumPath(track);
+      if (!groups.has(path)) groups.set(path, { album: albums.get(path), tracks: [] });
+      groups.get(path).tracks.push(track);
+    }
+    const albumGroups = [...groups.values()];
+    tracks = albumGroups.flatMap(group => group.tracks);
+    desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks, albumGroups };
     return tracks;
   }
   function updateDesktopNavigation() {
@@ -1721,7 +1720,10 @@
     button.append(image, fallback);
     item.append(button);
     const tile = { item, button, image, title, artist, album: null };
-    button.addEventListener("click", () => openRecentAlbum(tile.album));
+    button.addEventListener("click", () => {
+      if (desktopLayout.matches) showAlbumInLibrary(tile.album.tracks[0]);
+      else openRecentAlbum(tile.album);
+    });
     image._flurbArtworkMissing = () => {
       const tracks = tile.album.tracks;
       const selectedId = image._flurbArtworkPending?.trackId || image._flurbArtworkId;
@@ -1801,7 +1803,6 @@
     if (!isLetterSearch) els.tableBody.style.removeProperty("--letter-search-space");
     const showAlbumGrid = !desktopLayout.matches && isRecentlyAddedGrid();
     els.trackList.classList.toggle("is-recent-albums", showAlbumGrid);
-    els.trackList.classList.toggle("is-desktop-recent", desktopLayout.matches && isRecentlyAddedGrid());
     els.emptyState.hidden = true;
     if (!state.cloud) {
       els.emptyState.hidden = false;
@@ -1826,25 +1827,20 @@
       const groups = desktopTrackCache.albumGroups;
       const appendTracks = (start) => {
         const fragment = document.createDocumentFragment();
-        if (groups) {
-          for (const { album, tracks } of groups.slice(start, state.displayLimit)) {
-            const group = document.createElement("div");
-            group.className = "desktop-album-group";
-            group.setAttribute("role", "group");
-            group.setAttribute("aria-label", album.name);
-            group.append(recentAlbumTile(album));
-            tracks.forEach((track, index) => group.append(makeTrackRow(track, index, true)));
-            fragment.append(group);
-          }
-        } else {
-          tracks.slice(start, state.displayLimit).forEach((track, offset) =>
-            fragment.append(makeTrackRow(track, start + offset)));
+        for (const { album, tracks } of groups.slice(start, state.displayLimit)) {
+          const group = document.createElement("div");
+          group.className = "desktop-album-group";
+          group.setAttribute("role", "group");
+          group.setAttribute("aria-label", album.name);
+          group.append(recentAlbumTile(album));
+          tracks.forEach((track, index) => group.append(makeTrackRow(track, index, true)));
+          fragment.append(group);
         }
         renderLucideIcons(fragment);
         els.tableBody.append(fragment);
       };
       appendTracks(0);
-      observeMoreRows(groups?.length ?? tracks.length, appendTracks);
+      observeMoreRows(groups.length, appendTracks);
       return;
     }
     if (showAlbumGrid) {
@@ -2144,9 +2140,10 @@
         element.textContent = value;
         return element;
       };
-      row.append(artworkShell, cell(track.track_number || ""), copy,
+      if (!grouped) row.append(artworkShell);
+      row.append(cell(track.track_number || ""), copy, actions,
         cell(formatTime(Number(track.duration))), cell(playerArtist(track)), cell(playerAlbum(track)),
-        cell(Number.isFinite(date) ? desktopDate.format(new Date((date + APPLE_EPOCH_OFFSET) * 1000)) : ""), actions);
+        cell(Number.isFinite(date) ? desktopDate.format(new Date((date + APPLE_EPOCH_OFFSET) * 1000)) : ""));
     } else row.append(artworkShell, copy, actions);
     updateTrackRowTitle(row, track);
     row.addEventListener(desktopLayout.matches ? "dblclick" : "click", (event) => {
