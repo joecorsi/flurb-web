@@ -1267,9 +1267,17 @@
     const scroll = catalogScroller();
     const offset = scroll.scrollTop;
     const previousScrollKey = activeScrollKey;
-    const updatedArtworkInventory = state.cloudSnapshot &&
-      snapshot.artworkInventory !== state.cloudSnapshot.artworkInventory;
+    const previous = state.cloudSnapshot;
+    const updatedArtworkInventory = previous && snapshot.artworkInventory !== previous.artworkInventory;
     state.cloudSnapshot = snapshot;
+    if (previous && previous.viewTrackedGeneration === previous.generation &&
+        snapshot.viewTrackedGeneration === snapshot.generation && previous.viewRevision === snapshot.viewRevision) {
+      if (updatedArtworkInventory) {
+        state.artworkCheckedAt.clear();
+        checkVisibleArtwork(true);
+      }
+      return;
+    }
     state.recentAlbumCache = null;
     const oldCatalog = state.catalog;
     const artworkUpdates = [];

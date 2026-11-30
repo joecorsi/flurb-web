@@ -164,32 +164,47 @@
       return;
     }
     if (kind === "members") {
-      if (!cache.playlists.has(key)) return;
-      if (patch === null) cache.members.delete(key);
-      else if (Array.isArray(patch.tracks) && patch.tracks.every((id) => typeof id === "string")) {
-        cache.members.set(key, patch.tracks);
-      }
-      return;
+      if (!cache.playlists.has(key)) return false;
+      if (patch === null) return cache.members.delete(key);
+      if (!Array.isArray(patch.tracks) || !patch.tracks.every(id => typeof id === "string")) return false;
+      const previous = cache.members.get(key) || [];
+      if (previous.length === patch.tracks.length && previous.every((id, index) => id === patch.tracks[index])) return false;
+      cache.members.set(key, patch.tracks);
+      return true;
     }
     const table = kind === "track" ? cache.tracks : kind === "playlist" ? cache.playlists : null;
     if (!table) return;
     if (patch === null) {
-      table.delete(key);
-      if (kind === "playlist") cache.members.delete(key);
-      else for (const [id, members] of cache.members) {
-        if (members.includes(key)) cache.members.set(id, members.filter((member) => member !== key));
+      const existed = table.delete(key);
+      if (kind === "playlist") return cache.members.delete(key) || existed;
+      let changed = existed;
+      for (const [id, members] of cache.members) {
+        if (members.includes(key)) {
+          cache.members.set(id, members.filter(member => member !== key));
+          changed = true;
+        }
       }
-      return;
+      return changed;
     }
     if (Object.hasOwn(patch, "id") && patch.id !== key) throw new Error("Invalid Turso entity identity.");
     if (kind === "track" && Object.hasOwn(patch, "path") && !safePath(patch.path)) throw new Error("Invalid shared audio path.");
     const current = table.get(key);
     const required = kind === "track" ? TRACK_FIELDS : ["name"];
     if (!current && !required.every((field) => Object.hasOwn(patch, field))) return;
+    if (current && Object.entries(patch).every(([field, value]) => current[field] === value)) return false;
     table.set(key, { ...current, ...patch, id: key });
+    return true;
+  }
+
+  function advanceGeneration(cache, changed) {
+    const tracked = cache.viewTrackedGeneration === cache.generation;
+    cache.generation += 1;
+    if (!tracked || changed) cache.viewRevision = cache.generation;
+    cache.viewTrackedGeneration = cache.generation;
   }
 
   function applyPage(cache, rows) {
+    let changed = false;
     for (const [seq, id, body] of rows) {
       if (!Number.isSafeInteger(seq) || typeof id !== "string") throw new Error("Invalid Turso change header.");
       if (seq <= cache.cursor) continue;
@@ -216,11 +231,11 @@
           for (const local of protectedPatches) for (const field of Object.keys(local)) delete patch[field];
           if (!Object.keys(patch).length) continue;
         }
-        applyPatch(cache, { ...event, patch });
+        if (applyPatch(cache, { ...event, patch })) changed = true;
       }
       cache.cursor = seq;
     }
-    cache.generation += 1;
+    advanceGeneration(cache, changed);
     return cache;
   }
 
@@ -234,9 +249,10 @@
       const cache = saved || emptyCache();
       const events = buildEvents(cache);
       if (!events.length) return cache;
-      for (const event of events) applyPatch(cache, event);
+      let changed = false;
+      for (const event of events) if (applyPatch(cache, event)) changed = true;
       cache.pending.push({ id: crypto.randomUUID().replaceAll("-", ""), events });
-      cache.generation += 1;
+      advanceGeneration(cache, changed);
       return cache;
     });
   }
@@ -260,7 +276,7 @@
       const cache = saved || emptyCache();
       if (!sameCutoff(cache)) {
         cache.recentCutoff = cutoff;
-        cache.generation += 1;
+        advanceGeneration(cache, true);
       }
       return cache;
     });
