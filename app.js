@@ -2569,7 +2569,7 @@
       openDesktopTrackMenu(event, track);
     });
     row.addEventListener("keydown", (event) => {
-      if ((event.key === "Enter" || event.key === " ") && event.target === row) {
+      if ((event.key === "Enter" || (!desktopLayout.matches && event.key === " ")) && event.target === row) {
         event.preventDefault();
         playTrack(track);
       }
@@ -3142,6 +3142,15 @@
     return true;
   }
   document.addEventListener("keydown", (event) => {
+    if (desktopLayout.matches && event.code === "Space" && !event.defaultPrevented && !event.isComposing &&
+        !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        els.settingsOverlay.hidden && desktopTrackMenu.hidden && desktopPlaylistMenu.hidden &&
+        !document.querySelector("dialog[open]") &&
+        !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]"))) {
+      event.preventDefault();
+      if (!event.repeat) els.play.click();
+      return;
+    }
     if (event.code === "KeyL" && (event.metaKey || event.altKey) && !event.ctrlKey && !event.shiftKey &&
         els.artworkViewer.hidden && els.settingsOverlay.hidden && jumpToPlayingTrack()) {
       event.preventDefault();
