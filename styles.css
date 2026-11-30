@@ -159,7 +159,7 @@ code { color: var(--lime); font: .9em var(--mono); }
 .player-volume { display: flex; justify-content: flex-end; align-items: center; gap: .6rem; color: #8b9287; }
 .player-volume svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .player-volume .range-input { width: 5.2rem; }
-.toast { position: fixed; z-index: 20; bottom: 8.8rem; left: 50%; max-width: calc(100vw - 2rem); padding: .7rem 1rem; border: 1px solid #454a3c; border-radius: .65rem; color: var(--text); background: #22251f; font-size: .75rem; line-height: 1.45; box-shadow: 0 10px 30px #0006; opacity: 0; transform: translate(-50%, .5rem); pointer-events: none; transition: .2s; }
+.toast { position: fixed; z-index: 20; bottom: 8.8rem; left: 50%; max-width: calc(100vw - 2rem); padding: .7rem 1rem; border: 1px solid #454a3c; border-radius: .65rem; color: var(--text); background: #22251f; font-size: .75rem; line-height: 1.45; box-shadow: 0 10px 30px #0006; opacity: 0; transform: translate(-50%, .5rem); pointer-events: none; transition: opacity .2s, transform .2s; }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
 .toast[data-kind="success"] { border-color: #355348; color: #c1edda; background: #1c2924; }
 .toast[data-kind="warning"] { border-color: #635233; color: #f2d39c; background: #2c251b; }
@@ -1028,6 +1028,7 @@ html, body { touch-action: pan-x pan-y; }
 /* Hide playback controls only while the mobile keyboard is actually visible. */
 @media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
   body.is-keyboard-open .player { display: none !important; }
+  .settings-overlay:not([hidden]) ~ .toast[data-kind="success"] { z-index: 101; }
 }
 
 /* Prevent iOS touch focus from leaving a blue ring on the Settings control. */
@@ -1587,7 +1588,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .offline-player-progress {
   position: absolute;
   inset: -1px 0 auto;
-  height: 2px;
+  height: 4px;
   pointer-events: none;
 }
 .offline-player-progress[hidden] { display: none; }

@@ -1158,7 +1158,8 @@
           if (handled !== offlinePlan) continue;
           offlineSaved = saved;
           updateSavedIcons();
-          let phase = !online && saved.size < tracks.size ? "offline" : "ready";
+          const needsDownloads = saved.size < tracks.size;
+          let phase = !online && needsDownloads ? "offline" : "ready";
           if (online) {
             for (const [key, track] of tracks) {
               if (handled !== offlinePlan) break;
@@ -1191,6 +1192,9 @@
           if (handled !== offlinePlan) continue;
           if (phase === "retry") offlineRetryAt = Date.now() + 60000;
           setOfflineStatus(phase, tracks.size);
+          if (phase === "ready" && needsDownloads && saved.size === tracks.size && !desktopLayout.matches) {
+            toast("Recently Added tracks are ready for offline playback.", "success");
+          }
         } catch (_) {
           if (handled === offlinePlan) setOfflineStatus("error", tracks.size);
         }
