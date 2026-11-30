@@ -899,7 +899,7 @@
     const preload = state.recentArtworkPreload;
     while (preload.index < albums.length) {
       const album = albums[preload.index];
-      preload.candidates ??= artworkCandidates(album).slice();
+      preload.candidates ??= artworkCandidates(album).slice(0, 3);
       if (!album.tracks.some((track) => state.artworkLinks.has(track.id))) {
         while (preload.candidates.length) {
           const track = preload.candidates[0];
@@ -957,7 +957,9 @@
     if (!folder?.path_lower || !initial || !supportsArtwork(initial)) return initial;
     const shown = state.catalog.get(image._flurbArtworkId);
     if (shown && state.artworkLinks.has(shown.id)) return shown;
-    const candidates = image._flurbArtworkCandidates || [initial];
+    const albumCandidates = image._flurbArtworkCandidates;
+    const start = albumCandidates?.findIndex(track => track.id === initial.id) ?? -1;
+    const candidates = start >= 0 ? albumCandidates.slice(start, start + 3) : [initial];
     const records = await Promise.all(candidates.map((track) =>
       FlurbArtworkCache.get(artworkCacheKey(folder, dropboxTrackPath(track))).catch(() => null)));
     if (!image.isConnected || folder !== state.libraryFolder) return null;
@@ -1044,7 +1046,7 @@
     for (const [id, images] of state.artworkElements) for (const image of images) collect(image, id);
     for (const image of state.recentArtworkElements.values()) {
       if (image._flurbArtworkId) collect(image, image._flurbArtworkId);
-      else for (const track of image._flurbArtworkCandidates) collect(image, track.id);
+      else if (image._flurbTrack) collect(image, image._flurbTrack.id);
     }
     for (const id of ids) {
       if (!id || (!force && (state.artworkLoading.has(id) || !artworkCheckDue(id)))) continue;
@@ -1913,7 +1915,7 @@
     return `${CATALOG_ROOT}/@untagged-${encodeURIComponent(track.id)}`;
   }
   function artworkCandidates(album) {
-    return album.artworkCandidates ??= album.tracks.filter(supportsArtwork).sort(albumTrackOrder).slice(0, 3);
+    return album.artworkCandidates ??= album.tracks.filter(supportsArtwork).sort(albumTrackOrder);
   }
   function buildRecentAlbums() {
     const albums = new Map();
@@ -1987,8 +1989,9 @@
       tile.album = album;
       title.textContent = album.name;
       artist.textContent = album.unknownAlbum ? `Unknown Album · ${album.artist}` : album.artist;
-      image._flurbArtworkCandidates = artworkCandidates(album);
     }
+    const candidates = artworkCandidates(album);
+    image._flurbArtworkCandidates = desktopLayout.matches ? candidates : candidates.slice(0, 3);
     button.setAttribute("aria-label", desktopLayout.matches ? `View artwork for ${album.name}`
       : `Open ${album.name} by ${album.artist}${album.unknownAlbum ? " (Unknown Album)" : ""}`);
     item.classList.toggle("desktop-album-artwork", desktopLayout.matches);
@@ -2032,6 +2035,12 @@
       const cached = (state.artworkLinks.has(selectedId) && tracks.find((track) => track.id === selectedId)) ||
         tracks.find((track) => state.artworkLinks.has(track.id));
       const next = cached || image._flurbArtworkCandidates.find((track) => !state.completedMetadata.has(track.id));
+      const previous = image._flurbTrack;
+      if (previous && previous.id !== next?.id) {
+        const bound = state.artworkElements.get(previous.id);
+        bound?.delete(image);
+        image._flurbTrack = null;
+      }
       if (next) registerTrackArtwork(image, next);
       else if (image._flurbArtworkId) clearArtworkImage(image);
     };
