@@ -420,6 +420,7 @@
     return true;
   }
   function updateQuickActions() {
+    if (desktopLayout.matches) updateDesktopNavigation();
     const playlist = state.playlists.find((item) => item.id === state.activePlaylistId);
     els.viewLabel.textContent = state.viewMode === "recent" ? "Recently added" : state.viewMode === "favorites" ? "Favorites" : state.viewMode === "playlists" ? "Playlists" : "Library";
     els.recentCount.textContent = String(recentAlbumWindow().trackCount);
@@ -1463,6 +1464,81 @@
     return phoneLandscape.matches || window.matchMedia("(max-width: 699px)").matches;
   }
   const desktopLayout = window.matchMedia("(min-width: 700px) and (pointer: fine), (min-width: 700px) and (min-height: 700px)");
+  const desktopSort = new Map();
+  const desktopDate = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "short" });
+  let desktopTrackCache;
+  let desktopPlaylistRows;
+  function desktopTrackValue(track, field) {
+    switch (field) {
+      case "number": return Number(track.track_number) || 0;
+      case "title": return trackTitle(track);
+      case "key": return track.initial_key || track.musical_key || track.key || "";
+      case "duration": return Number(track.duration) || 0;
+      case "artist": return playerArtist(track);
+      case "album": return knownAlbumName(track) || "";
+      case "date": return addedDate(track);
+    }
+  }
+  function desktopTracks() {
+    const context = playbackContext();
+    const cutoff = state.viewMode === "recent" ? recentCutoff() : null;
+    const sort = desktopSort.get(activeScrollKey);
+    const cached = desktopTrackCache;
+    if (cached?.catalog === state.catalog && cached.context === context && cached.cutoff === cutoff && cached.sort === sort) return cached.tracks;
+    const query = els.search.value.trim().toLocaleLowerCase();
+    let tracks;
+    if (isRecentlyAddedGrid()) tracks = recentAlbums("").flatMap(album =>
+      album.tracks.filter(track => addedDate(track) >= cutoff).sort(albumTrackOrder));
+    else if (state.viewMode === "library" && state.folderPath === CATALOG_ROOT) {
+      tracks = [...state.catalog.values()].sort((a,b) =>
+        compareTrackNames(artistName(a), artistName(b)) ||
+        compareTrackNames(playerAlbum(a), playerAlbum(b)) || albumTrackOrder(a,b));
+    } else tracks = visibleTracks().slice();
+    if (query) tracks = tracks.filter(track =>
+      [trackTitle(track), track.name, playerArtist(track), playerAlbum(track)].some(value => value.toLocaleLowerCase().includes(query)));
+    if (sort) tracks.sort((a,b) => {
+      const left = desktopTrackValue(a, sort.field);
+      const right = desktopTrackValue(b, sort.field);
+      return sort.direction * (left === right ? 0 : typeof left === "number" ? left - right : compareTrackNames(left, right));
+    });
+    desktopTrackCache = { catalog: state.catalog, context, cutoff, sort, tracks };
+    return tracks;
+  }
+  function updateDesktopNavigation() {
+    for (const button of document.querySelectorAll("[data-desktop-view]")) {
+      button.setAttribute("aria-current", String(button.dataset.desktopView === state.viewMode));
+    }
+    const list = $(".desktop-playlists");
+    if (desktopPlaylistRows !== state.playlists) {
+      desktopPlaylistRows = state.playlists;
+      list.replaceChildren();
+      for (const playlist of state.playlists.slice().sort((a,b) => compareTrackNames(a.name,b.name))) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.playlistId = playlist.id;
+        button.innerHTML = '<i data-lucide="list-music" aria-hidden="true"></i><span></span>';
+        button.lastElementChild.textContent = playlist.name;
+        button.addEventListener("click", () => {
+          if (state.viewMode !== "playlists") setViewMode("playlists");
+          selectPlaylistView(playlist.id);
+        });
+        list.append(button);
+      }
+      renderLucideIcons(list);
+    }
+    for (const button of list.children) button.setAttribute("aria-current", String(
+      state.viewMode === "playlists" && state.activePlaylistId === button.dataset.playlistId));
+  }
+  function arrangeDesktopControls() {
+    const search = els.search.closest(".search-box");
+    if (desktopLayout.matches) {
+      $(".desktop-search").append(search);
+      $(".desktop-settings").append(els.settingsButton);
+    } else {
+      $(".search-row").append(search);
+      $(".action-row").prepend(els.settingsButton);
+    }
+  }
   function catalogScroller() {
     return usesMobileList() || desktopLayout.matches ? els.trackList : document.scrollingElement;
   }
@@ -1680,7 +1756,7 @@
   function updateViewTotals() {
     els.trackCount.hidden = !state.cloudSnapshot;
     if (!state.cloudSnapshot) return;
-    const context = playbackContext();
+    const context = playbackContext() + String(desktopLayout.matches);
     const cutoff = state.viewMode === "recent" ? recentCutoff() : null;
     if (viewTotals?.snapshot !== state.cloudSnapshot || viewTotals.context !== context || viewTotals.cutoff !== cutoff) {
       const tracks = state.viewMode === "library" && state.folderPath === CATALOG_ROOT && !els.search.value.trim()
@@ -1710,7 +1786,7 @@
     const isLetterSearch = els.search.value.trim() && state.folderPath === CATALOG_ROOT &&
       (state.viewMode === "library" || (state.viewMode === "playlists" && !state.activePlaylistId));
     if (!isLetterSearch) els.tableBody.style.removeProperty("--letter-search-space");
-    const showAlbumGrid = isRecentlyAddedGrid();
+    const showAlbumGrid = !desktopLayout.matches && isRecentlyAddedGrid();
     els.trackList.classList.toggle("is-recent-albums", showAlbumGrid);
     els.emptyState.hidden = true;
     if (!state.cloud) {
@@ -1722,6 +1798,28 @@
     els.settingsLink.hidden = true;
     if (!state.cloudSnapshot) { setLibraryLoading(true); return; }
     const query = els.search.value.trim().toLocaleLowerCase();
+    if (desktopLayout.matches) {
+      const tracks = desktopTracks();
+      const sort = desktopSort.get(activeScrollKey);
+      for (const button of document.querySelectorAll("[data-track-sort]")) {
+        button.dataset.direction = sort?.field === button.dataset.trackSort ? String(sort.direction) : "";
+      }
+      if (!tracks.length) {
+        els.emptyState.hidden = false;
+        els.emptyState.querySelector("p").textContent = query ? "No results" : "No tracks";
+        return;
+      }
+      const appendTracks = (start) => {
+        const fragment = document.createDocumentFragment();
+        tracks.slice(start, state.displayLimit).forEach((track, offset) =>
+          fragment.append(makeTrackRow(track, start + offset)));
+        renderLucideIcons(fragment);
+        els.tableBody.append(fragment);
+      };
+      appendTracks(0);
+      observeMoreRows(tracks.length, appendTracks);
+      return;
+    }
     if (showAlbumGrid) {
       const albums = recentAlbums(query);
       requestAnimationFrame(pumpArtworkQueue);
@@ -2008,9 +2106,20 @@
     saved.innerHTML = savedIcon;
     saved.hidden = !isSavedOffline(track);
     actions.append(saved, favorite, overflow);
-    row.append(artworkShell, copy, actions);
+    if (desktopLayout.matches) {
+      const date = addedDate(track);
+      const cell = (value) => {
+        const element = document.createElement("span");
+        element.className = "desktop-track-cell";
+        element.textContent = value;
+        return element;
+      };
+      row.append(artworkShell, cell(track.track_number || ""), copy, cell(desktopTrackValue(track, "key")),
+        cell(formatTime(Number(track.duration))), cell(playerArtist(track)), cell(playerAlbum(track)),
+        cell(Number.isFinite(date) ? desktopDate.format(new Date((date + APPLE_EPOCH_OFFSET) * 1000)) : ""), actions);
+    } else row.append(artworkShell, copy, actions);
     updateTrackRowTitle(row, track);
-    row.addEventListener("click", (event) => {
+    row.addEventListener(desktopLayout.matches ? "dblclick" : "click", (event) => {
       if (!event.target.closest("button")) playTrack(track);
     });
     row.addEventListener("keydown", (event) => {
@@ -2058,6 +2167,10 @@
     return JSON.stringify([state.viewMode, state.folderPath, state.activePlaylistId, els.search.value.trim().toLocaleLowerCase()]);
   }
   function* contextTracks() {
+    if (desktopLayout.matches) {
+      yield* desktopTracks();
+      return;
+    }
     const query = els.search.value.trim().toLocaleLowerCase();
     if (isRecentlyAddedGrid()) {
       const cutoff = recentCutoff();
@@ -2176,9 +2289,9 @@
       (state.viewMode !== "playlists" || state.activePlaylistId);
     let tracks;
     const visible = listView || state.viewMode === "library" ? filteredTracks() : null;
-    if (navigator.onLine && state.viewMode === "library" && filteredView.libraryRows) {
+    if (!desktopLayout.matches && navigator.onLine && state.viewMode === "library" && filteredView.libraryRows) {
       tracks = filteredView.ids ??= filteredView.libraryRows.map(({ item }) => item.id);
-    } else if (listView && navigator.onLine) {
+    } else if (!desktopLayout.matches && listView && navigator.onLine) {
       tracks = filteredView.ids ??= visible.map((track) => track.id);
     } else {
       tracks = [];
@@ -2806,6 +2919,29 @@
     }
     renderProgress();
   });
+  for (const button of document.querySelectorAll("[data-desktop-view]")) {
+    button.addEventListener("click", () => setViewMode(button.dataset.desktopView));
+  }
+  $("#desktop-add-playlist").addEventListener("click", () => {
+    if (state.viewMode !== "playlists") setViewMode("playlists");
+    openNewPlaylist();
+  });
+  for (const button of document.querySelectorAll("[data-track-sort]")) {
+    button.addEventListener("click", () => {
+      const field = button.dataset.trackSort;
+      const previous = desktopSort.get(activeScrollKey);
+      const direction = previous?.field === field ? -previous.direction : field === "date" ? -1 : 1;
+      desktopSort.set(activeScrollKey, { field, direction });
+      state.displayLimit = 100;
+      renderTracks(false);
+      catalogScroller().scrollTo({ top: 0, behavior: "instant" });
+    });
+  }
+  desktopLayout.addEventListener("change", () => {
+    arrangeDesktopControls();
+    refreshCatalogView(false);
+  });
+  arrangeDesktopControls();
   installHistoryNavigation();
   renderLucideIcons();
   updateConnection();

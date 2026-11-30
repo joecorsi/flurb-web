@@ -1586,67 +1586,142 @@ html { -webkit-tap-highlight-color: transparent; }
 .build-message { white-space: pre-wrap; }
 #build-message-row[hidden] { display: none; }
 
+.desktop-sidebar, .desktop-table-heading, .desktop-track-cell { display: none; }
+
 @media (min-width: 700px) and (pointer: fine), (min-width: 700px) and (min-height: 700px) {
   .player-page .app-shell {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-    max-width: 1000px;
+    grid-template-columns: clamp(176px, 17vw, 246px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "sidebar player" "sidebar library";
     height: 100dvh;
     min-height: 0;
-    margin-inline: auto;
+    overflow: hidden;
     padding-bottom: 0 !important;
+    background: #171717;
   }
-  .app-shell > main { min-width: 0; min-height: 0; overflow: hidden; }
+  .desktop-sidebar {
+    grid-area: sidebar;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
+    min-width: 0;
+    padding: 12px;
+    border-right: 1px solid #333;
+    background: #171717;
+  }
+  .desktop-search .search-box { width: 100%; height: 36px; min-height: 36px; background: #252525; }
+  .desktop-nav-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 27px;
+    margin-top: 12px;
+    color: #a0a0a2;
+    font-size: .78rem;
+  }
+  .desktop-nav-heading button { padding: 2px 6px; color: inherit; border: 0; background: none; cursor: pointer; }
+  .desktop-nav-heading #settings-button { width: 28px; height: 28px; min-height: 0; }
+  .desktop-nav-heading #settings-button svg { width: 17px; height: 17px; }
+  .desktop-collection, .desktop-playlists { display: grid; align-content: start; }
+  .desktop-playlists { min-height: 0; overflow: auto; }
+  :is(.desktop-collection, .desktop-playlists) button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 0;
+    background: var(--row-first);
+    color: #dedee0;
+    font-size: .84rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  :is(.desktop-collection, .desktop-playlists) button:nth-child(even) { background: var(--row-alternate); }
+  :is(.desktop-collection, .desktop-playlists) button[aria-current="true"] { font-weight: 700; color: #fff; }
+  :is(.desktop-collection, .desktop-playlists) button svg { flex: 0 0 16px; width: 16px; height: 16px; }
+  .desktop-playlists button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .app-shell > main { grid-area: library; min-width: 0; min-height: 0; overflow: hidden; }
   .library {
+    --desktop-columns: 56px 32px minmax(100px, 2fr) 40px 52px minmax(90px, 1.4fr) minmax(90px, 1.3fr) minmax(112px, .9fr) 84px;
     position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
     min-height: 0;
     padding: 0 !important;
+    background: #1e1e1f;
   }
-  .library-sticky { position: relative !important; inset: auto; flex: none; }
-  .track-list { position: relative; inset: auto; flex: 1; min-height: 0; overflow: auto; }
-  .search-box, .mode-picker { flex: 0 1 300px; width: 300px; }
-  .breadcrumbs { margin-left: 54px; }
+  .library-sticky, .library-sticky .search-row, .library-sticky .action-row { display: none; }
+  .track-list { position: relative; inset: auto; flex: 1; min-height: 0; padding: 0 0 12px; overflow: auto; }
+  .track-count { margin: 0; background: #171717; }
+  .desktop-table-heading, .track-rows > .track-row {
+    display: grid;
+    grid-template-columns: var(--desktop-columns);
+    align-items: center;
+    min-width: 680px;
+    gap: 0;
+    padding: 0;
+  }
+  .desktop-table-heading {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    height: 32px;
+    background: #252526;
+    color: #ccc;
+    font-size: .73rem;
+  }
+  .desktop-table-heading > * { min-width: 0; padding: 0 7px; white-space: nowrap; }
+  .desktop-table-heading button { border: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
+  .desktop-table-heading [data-direction="1"]::after { content: " ↑"; }
+  .desktop-table-heading [data-direction="-1"]::after { content: " ↓"; }
+  .track-rows > .track-row { height: 38px; min-height: 38px; cursor: default; font-size: .79rem; }
+  .track-row .track-artwork-shell { margin-inline: 10px; width: 32px; height: 32px; }
+  .track-row .track-artwork-shell .artwork-placeholder { width: 16px; height: 16px; }
+  .track-row .track-meta { display: none; }
+  .track-row .track-copy, .desktop-track-cell {
+    display: block;
+    min-width: 0;
+    padding-inline: 7px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .track-row .track-name { font-size: .81rem; }
+  .track-row .track-actions { justify-content: end; }
+  .track-row .track-actions .icon-button { width: 28px; height: 28px; }
+  .track-row .track-actions .icon-button svg { width: 15px; height: 15px; }
 
   .player {
-    --desktop-cover-size: min(calc(50vw - 30px), 400px, max(90px, calc(100dvh - 270px)));
+    grid-area: player;
     position: relative;
     inset: auto;
-    width: min(100%, 430px);
+    min-height: 128px;
     min-width: 0;
-    min-height: 0;
-    margin-inline: auto;
-    padding: calc(50dvh + var(--desktop-cover-size) / 2 + 8px) 15px 0;
-    grid-template-columns: minmax(0, 1fr);
+    padding: 12px clamp(14px, 3vw, 40px) 10px 128px;
+    grid-template-columns: minmax(0, 570px);
     grid-template-rows: auto auto auto;
-    grid-template-areas: "track" "seek" "transport";
-    align-self: stretch;
-    align-content: start;
+    grid-template-areas: "track" "transport" "seek";
+    justify-content: center;
+    align-content: center;
     border: 0;
-    background: transparent;
+    background: #171717;
   }
-  .player-track {
-    position: static;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "info favorite";
-  }
+  .player-track { position: static; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "info favorite"; }
   .player-artwork-button {
     position: absolute;
     top: 50%;
-    left: 50%;
-    width: var(--desktop-cover-size);
-    height: var(--desktop-cover-size);
-    transform: translate(-50%, -50%);
+    left: 16px;
+    width: 96px;
+    height: 96px;
+    transform: translateY(-50%);
   }
   .player-artwork-shell { width: 100%; height: 100%; }
-  .player-artwork-shell .artwork-placeholder { width: 64px; height: 64px; }
-  .player-artwork-close-icon { position: absolute; inset: 0; }
-  .artwork-viewer {
-    right: 50%;
-    bottom: 0 !important;
-    left: max(0px, calc((100vw - 1000px) / 2));
-  }
+  .player-artwork-shell .artwork-placeholder { width: 42px; height: 42px; }
+  .artwork-viewer { top: 128px !important; bottom: 0 !important; left: clamp(176px, 17vw, 246px); }
 }

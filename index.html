@@ -12,15 +12,26 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=desktop-columns-1">
+  <link rel="stylesheet" href="./styles.css?v=desktop-table-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=desktop-columns-1" defer></script>
+  <script src="./app.js?v=desktop-table-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
+    <aside class="desktop-sidebar" aria-label="Music navigation">
+      <div class="desktop-search"></div>
+      <div class="desktop-nav-heading"><span>Collection</span><div class="desktop-settings"></div></div>
+      <nav class="desktop-collection" aria-label="Collection">
+        <button type="button" data-desktop-view="library"><i data-lucide="library" aria-hidden="true"></i>Library</button>
+        <button type="button" data-desktop-view="favorites"><i data-lucide="heart" aria-hidden="true"></i>Favorites</button>
+        <button type="button" data-desktop-view="recent"><i data-lucide="clock-3" aria-hidden="true"></i>Recently added</button>
+      </nav>
+      <div class="desktop-nav-heading"><span>Playlists</span><button type="button" id="desktop-add-playlist" aria-label="New playlist" title="New playlist">+</button></div>
+      <nav class="desktop-playlists" aria-label="Playlists"></nav>
+    </aside>
     <main id="top">
       <section class="library" aria-labelledby="library-heading">
         <div class="library-sticky" id="library-sticky">
@@ -48,6 +59,17 @@
         <div class="notice" id="notice" role="status" aria-live="polite"><i class="notice-mark" data-lucide="sparkles" aria-hidden="true"></i><span id="notice-message"></span></div>
         <div class="track-list" id="track-list" aria-label="Music library">
           <div class="track-count" id="track-count" hidden></div>
+          <div class="desktop-table-heading">
+            <span>Artwork</span>
+            <button type="button" data-track-sort="number" aria-label="Sort by track number">#</button>
+            <button type="button" data-track-sort="title">Title</button>
+            <button type="button" data-track-sort="key">Key</button>
+            <button type="button" data-track-sort="duration">Time</button>
+            <button type="button" data-track-sort="artist">Artist</button>
+            <button type="button" data-track-sort="album">Album</button>
+            <button type="button" data-track-sort="date">Date added</button>
+            <span></span>
+          </div>
           <div class="track-rows" id="table-body" role="list"></div>
           <div class="empty-state" id="empty-state"><div class="empty-glyph" aria-hidden="true"><i id="empty-icon" data-lucide="disc-3"></i></div><p>No tracks</p><span></span><a class="empty-settings" id="settings-link" href="./settings.html">Open Settings</a></div>
         </div>
