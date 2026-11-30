@@ -14,6 +14,7 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
+    "cloud-check": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17a5 5 0 1 1 1.75-9.68A7 7 0 1 1 20 16"/><path d="m10 17 3 3 5-5"/></svg>',
     "chevron-down": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"></path></svg>",
     "clock-3": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><polyline points=\"12 6 12 12 16.5 12\"></polyline></svg>",
     "disc-3": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"></circle><path d=\"M6 12c0-1.7.7-3.2 1.8-4.2\"></path><circle cx=\"12\" cy=\"12\" r=\"2\"></circle><path d=\"M18 12c0 1.7-.7 3.2-1.8 4.2\"></path></svg>",
@@ -54,7 +55,7 @@
     }
   }
   const els = {
-    audio: $("#audio"), search: $("#search"), clearSearch: $("#clear-search"), home: $("#home-button"), breadcrumbs: $("#breadcrumbs"),
+    audio: $("#audio"), search: $("#search"), clearSearch: $("#clear-search"), breadcrumbs: $("#breadcrumbs"),
     librarySticky: $("#library-sticky"), playerArtworkButton: $("#player-artwork-button"), playerArtwork: $("#player-artwork"), playerArtworkShell: $("#player-artwork-shell"),
     artworkViewer: $("#artwork-viewer"), artworkViewerImage: $("#artwork-viewer-image"), artworkViewerCover: $("#artwork-viewer-cover"),
     settingsButton: $("#settings-button"), settingsOverlay: $("#settings-overlay"), settingsClose: $("#settings-close"), nowPlayingLink: $("#now-playing-link"), nowTitleViewport: $("#now-title-viewport"), emptyGlyph: $(".empty-glyph"),
@@ -247,7 +248,6 @@
   function updateConnection() {
     els.search.disabled = !state.cloud;
     els.clearSearch.disabled = els.search.disabled || !els.search.value;
-    els.home.disabled = !state.cloud;
     updateQuickActions();
   }
   function playerArtist(track) {
@@ -286,7 +286,8 @@
   }
   function setPlayerMetadata(track) {
     updatePlayerTitle(track);
-    els.nowAlbum.textContent = playerArtist(track);
+    els.nowAlbum.textContent = desktopLayout.matches && playerAlbum(track)
+      ? `${playerArtist(track)} — ${playerAlbum(track)}` : playerArtist(track);
     updateMediaMetadata(track);
   }
   function updateTitleMarquee() {
@@ -421,7 +422,6 @@
   }
   function updateQuickActions() {
     if (desktopLayout.matches) updateDesktopNavigation();
-    const playlist = state.playlists.find((item) => item.id === state.activePlaylistId);
     els.viewLabel.textContent = state.viewMode === "recent" ? "Recently added" : state.viewMode === "favorites" ? "Favorites" : state.viewMode === "playlists" ? "Playlists" : "Library";
     els.recentCount.textContent = String(recentAlbumWindow().trackCount);
     els.libraryCount.textContent = String(state.catalog.size);
@@ -431,8 +431,6 @@
     els.favoritesOption.setAttribute("aria-checked", String(state.viewMode === "favorites"));
     els.playlistsOption.setAttribute("aria-checked", String(state.viewMode === "playlists"));
     els.libraryOption.setAttribute("aria-checked", String(state.viewMode === "library"));
-    els.home.title = state.viewMode === "playlists" ? playlist ? "Back to playlists" : "Playlists" : `Back to ${els.viewLabel.textContent}`;
-    els.home.setAttribute("aria-label", els.home.title);
   }
   function setViewMode(view) {
     saveViewScroll();
@@ -1720,10 +1718,12 @@
     const search = els.search.closest(".search-box");
     if (desktopLayout.matches) {
       $(".desktop-search").append(search);
-      $(".desktop-settings").append(els.settingsButton);
+      $(".table-summary").append(els.settingsButton);
+      $(".player-track").append(els.nowAlbum);
     } else {
       $(".search-row").append(search);
       $(".action-row").prepend(els.settingsButton);
+      els.nowPlayingLink.append(els.nowAlbum);
     }
   }
   function catalogScroller() {
@@ -2326,7 +2326,7 @@
       speaker.className = "desktop-track-speaker";
       speaker.hidden = !isPlaying;
       speaker.innerHTML = '<i data-lucide="volume-2" aria-hidden="true"></i>';
-      number.prepend(speaker);
+      copy.prepend(speaker);
       row.append(number, copy, actions,
         cell(formatTime(Number(track.duration))), cell(playerArtist(track)), cell(playerAlbum(track)),
         cell(desktopTrackDate(track)));
@@ -2925,7 +2925,7 @@
     const row = els.tableBody.querySelector(`.track-row[data-track-id="${CSS.escape(track.id)}"]`);
     if (!row) return false;
     const scroller = catalogScroller();
-    const header = $(".desktop-table-heading");
+    const header = $(".table-sticky");
     const below = els.tableBody.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
     const extra = Math.max(0, scroller.clientHeight - header.offsetHeight - below);
     if (extra) els.tableBody.style.setProperty("--playing-jump-space", `${Math.ceil(extra)}px`);
@@ -2989,7 +2989,6 @@
   els.newPlaylistCancel.addEventListener("click", () => els.newPlaylist.close());
   els.newPlaylist.addEventListener("cancel", (event) => { if (newPlaylistBusy) event.preventDefault(); });
   els.settingsLink.addEventListener("click", (event) => { event.preventDefault(); openSettings(); });
-  els.home.addEventListener("click", goHomeLibrary);
   els.settingsButton.addEventListener("click", openSettings);
   els.settingsClose.addEventListener("click", closeSettings);
   els.settingsOverlay.querySelector("[data-close-settings]").addEventListener("click", closeSettings);
@@ -3214,6 +3213,8 @@
   }
   desktopLayout.addEventListener("change", () => {
     arrangeDesktopControls();
+    if (state.current && !state.loadingTrack) setPlayerMetadata(state.current);
+    updateTitleMarquee();
     refreshCatalogView(false);
   });
   arrangeDesktopControls();
