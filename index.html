@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=desktop-columns-2">
+  <link rel="stylesheet" href="./styles.css?v=desktop-selection-1">
   <script src="./turso-sync.js?v=turso-details-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
   <script src="./offline-audio.js?v=1" defer></script>
-  <script src="./app.js?v=desktop-columns-2" defer></script>
+  <script src="./app.js?v=desktop-selection-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -99,6 +99,7 @@
       </div>
     </footer>
     <section class="artwork-viewer" id="artwork-viewer" aria-label="Track artwork" hidden>
+      <button class="icon-button artwork-viewer-close" id="artwork-viewer-close" type="button" aria-label="Close artwork" title="Close artwork"><i data-lucide="x" aria-hidden="true"></i></button>
       <div class="artwork-viewer-art">
         <div class="artwork-viewer-cover" id="artwork-viewer-cover"><img id="artwork-viewer-image" alt=""><i class="artwork-placeholder" data-lucide="music-2" aria-hidden="true"></i></div>
       </div>

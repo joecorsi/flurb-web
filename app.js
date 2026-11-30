@@ -728,6 +728,7 @@
     updateViewerArtwork(track);
     els.artworkViewer.hidden = false;
     document.body.classList.add("is-artwork-viewing");
+    if (desktopLayout.matches) $("#artwork-viewer-close").focus();
     els.playerArtworkButton.setAttribute("aria-label", "Close track artwork");
     const stickyBottom = els.librarySticky.getBoundingClientRect().bottom;
     const playerTop = els.player.getBoundingClientRect().top;
@@ -1567,6 +1568,39 @@
       });
     }
   }
+  let desktopSelectedTrack;
+  let desktopDraggedTrack;
+  const desktopTrackDragType = "application/x-flurb-track";
+  function selectDesktopTrack(row, track) {
+    desktopSelectedTrack = { id: track.id, context: playbackContext() };
+    const previous = els.tableBody.querySelector('.track-row[aria-current="true"]');
+    if (previous && previous !== row) previous.removeAttribute("aria-current");
+    row.setAttribute("aria-current", "true");
+  }
+  function enablePlaylistDrop(button, playlist) {
+    if (playlist.smart_rule) return;
+    button.addEventListener("dragover", event => {
+      if (!desktopDraggedTrack || !event.dataTransfer.types.includes(desktopTrackDragType)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      button.classList.add("is-drop-target");
+    });
+    button.addEventListener("dragleave", event => {
+      if (!button.contains(event.relatedTarget)) button.classList.remove("is-drop-target");
+    });
+    button.addEventListener("drop", async event => {
+      button.classList.remove("is-drop-target");
+      const id = event.dataTransfer.getData(desktopTrackDragType);
+      if (!id || id !== desktopDraggedTrack) return;
+      event.preventDefault();
+      const track = state.catalog.get(id);
+      if (!track) return;
+      const result = await addTrackToPlaylist(track, playlist);
+      if (result === "added") toast(`Added to ${playlist.name}`);
+      else if (result === "duplicate") toast(`Already in ${playlist.name}`);
+      else toast("Could not add this track to the playlist.");
+    });
+  }
   function updateDesktopNavigation() {
     for (const button of document.querySelectorAll("[data-desktop-view]")) {
       button.setAttribute("aria-current", String(button.dataset.desktopView === state.viewMode));
@@ -1585,6 +1619,7 @@
           if (state.viewMode !== "playlists") setViewMode("playlists");
           selectPlaylistView(playlist.id);
         });
+        enablePlaylistDrop(button, playlist);
         list.append(button);
       }
       renderLucideIcons(list);
@@ -1747,8 +1782,7 @@
       artist.textContent = album.unknownAlbum ? `Unknown Album · ${album.artist}` : album.artist;
       image._flurbArtworkCandidates = artworkCandidates(album);
     }
-    button.disabled = desktopLayout.matches;
-    button.setAttribute("aria-label", desktopLayout.matches ? `Artwork for ${album.name}`
+    button.setAttribute("aria-label", desktopLayout.matches ? `View artwork for ${album.name}`
       : `Open ${album.name} by ${album.artist}${album.unknownAlbum ? " (Unknown Album)" : ""}`);
     item.classList.toggle("desktop-album-artwork", desktopLayout.matches);
     if (desktopLayout.matches) item.removeAttribute("role");
@@ -1775,7 +1809,10 @@
     item.append(button);
     const tile = { item, button, image, title, artist, album: null };
     button.addEventListener("click", () => {
-      if (!desktopLayout.matches) openRecentAlbum(tile.album);
+      if (desktopLayout.matches) {
+        const track = state.catalog.get(image._flurbArtworkId);
+        if (track) openArtworkViewer(track);
+      } else openRecentAlbum(tile.album);
     });
     image._flurbArtworkMissing = () => {
       const tracks = tile.album.tracks;
@@ -2199,6 +2236,27 @@
         cell(desktopTrackDate(track)));
     } else row.append(artworkShell, copy, actions);
     updateTrackRowTitle(row, track);
+    if (desktopLayout.matches) {
+      row.draggable = true;
+      if (desktopSelectedTrack?.id === track.id && desktopSelectedTrack.context === playbackContext()) {
+        row.setAttribute("aria-current", "true");
+      }
+      row.addEventListener("click", event => {
+        if (!event.target.closest("button")) selectDesktopTrack(row, track);
+      });
+      row.addEventListener("focus", () => selectDesktopTrack(row, track));
+      row.addEventListener("dragstart", event => {
+        if (!event.dataTransfer || event.target.closest("button")) { event.preventDefault(); return; }
+        desktopDraggedTrack = track.id;
+        selectDesktopTrack(row, track);
+        event.dataTransfer.effectAllowed = "copy";
+        event.dataTransfer.setData(desktopTrackDragType, track.id);
+      });
+      row.addEventListener("dragend", () => {
+        desktopDraggedTrack = null;
+        $(".desktop-playlists .is-drop-target")?.classList.remove("is-drop-target");
+      });
+    }
     row.addEventListener(desktopLayout.matches ? "dblclick" : "click", (event) => {
       if (!event.target.closest("button")) playTrack(track);
     });
@@ -2831,6 +2889,7 @@
       showAlbumInLibrary(state.current);
     }
   });
+  $("#artwork-viewer-close").addEventListener("click", closeArtworkViewer);
   els.playerArtworkButton.addEventListener("click", () => {
     if (!els.artworkViewer.hidden) closeArtworkViewer();
     else if (state.current && state.artworkLinks.has(state.current.id)) openArtworkViewer(state.current);
