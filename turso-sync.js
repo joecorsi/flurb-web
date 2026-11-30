@@ -56,13 +56,20 @@
     return url.origin;
   }
 
-  async function execute(origin, token, sql, values = []) {
-    const args = values.map((value) => typeof value === "number"
-      ? { type: "integer", value: String(value) } : { type: "text", value });
+  async function executeBatch(origin, token, statements) {
+    const requests = statements.map(([sql, values = []]) => ({
+      type: "execute",
+      stmt: {
+        sql,
+        args: values.map(value => typeof value === "number"
+          ? { type: "integer", value: String(value) } : { type: "text", value })
+      }
+    }));
+    requests.push({ type: "close" });
     const response = await fetch(`${databaseOrigin(origin)}/v2/pipeline`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ requests: [{ type: "execute", stmt: { sql, args } }, { type: "close" }] }),
+      body: JSON.stringify({ requests }),
       credentials: "omit",
       redirect: "error",
       cache: "no-store",
@@ -73,7 +80,11 @@
       throw new Error(`Turso returned HTTP ${response.status}.`);
     }
     const { results } = await response.json();
-    const result = results?.[0];
+    if (!Array.isArray(results) || results.length < statements.length) throw new Error("Invalid Turso response.");
+    return results;
+  }
+
+  function resultRows(result) {
     const rows = result?.response?.result?.rows;
     if (result?.type !== "ok" || !Array.isArray(rows)) {
       throw new Error(result?.error?.message || "Invalid Turso response.");
@@ -81,11 +92,18 @@
     return rows.map((row) => row.map((cell) => cell.type === "integer" ? Number(cell.value) : cell.value ?? null));
   }
 
-  async function identity(origin, token) {
+  async function execute(origin, token, sql, values = []) {
+    const [result] = await executeBatch(origin, token, [[sql, values]]);
+    return resultRows(result);
+  }
+
+  const identitySQL = "SELECT version,library_id,ready FROM flurb_cloud_library WHERE id=1";
+  const cutoffSQL = "SELECT period,custom_cutoff FROM flurb_cloud_recent_cutoff WHERE id=1";
+
+  function libraryIdentity(result) {
     let rows;
-    try {
-      rows = await execute(origin, token, "SELECT version,library_id,ready FROM flurb_cloud_library WHERE id=1");
-    } catch (error) {
+    try { rows = resultRows(result); }
+    catch (error) {
       if (/no such table/i.test(error.message)) throw new Error("Publish this library from Flurb Rust first.");
       throw error;
     }
@@ -94,6 +112,11 @@
       throw new Error("Publish this library from Flurb Rust before connecting the web player.");
     }
     return id;
+  }
+
+  async function identity(origin, token) {
+    const [result] = await executeBatch(origin, token, [[identitySQL]]);
+    return libraryIdentity(result);
   }
 
   const cacheKey = (config) => `library:${JSON.stringify([config.origin, config.id])}`;
@@ -218,23 +241,22 @@
     });
   }
 
-  async function pullRecentCutoff(config, token, onUpdate) {
+  async function applyRecentCutoff(config, result, local) {
     let rows;
-    try {
-      rows = await execute(config.origin, token, "SELECT period,custom_cutoff FROM flurb_cloud_recent_cutoff WHERE id=1");
-    } catch (error) {
+    try { rows = resultRows(result); }
+    catch (error) {
       // Older Flurb Rust builds only keep this preference on the desktop.
-      if (/no such table/i.test(error.message)) return;
+      if (/no such table/i.test(error.message)) return local;
       throw error;
     }
     const [period, timestamp] = rows[0] || [];
     if (period !== "week" && period !== "month" &&
-        (!/^\d{4}-\d{2}-\d{2}$/.test(period) || !Number.isSafeInteger(timestamp))) return;
-    if (!activeConfig(config)) return;
+        (!/^\d{4}-\d{2}-\d{2}$/.test(period) || !Number.isSafeInteger(timestamp))) return local;
+    if (!activeConfig(config)) return local;
     const cutoff = { period, timestamp: Number.isSafeInteger(timestamp) ? timestamp : null };
     const sameCutoff = (cache) => cache.recentCutoff?.period === cutoff.period && cache.recentCutoff.timestamp === cutoff.timestamp;
-    if (sameCutoff(await load(config))) return;
-    const next = await record(cacheKey(config), (saved) => {
+    if (sameCutoff(local)) return local;
+    return record(cacheKey(config), (saved) => {
       const cache = saved || emptyCache();
       if (!sameCutoff(cache)) {
         cache.recentCutoff = cutoff;
@@ -242,7 +264,6 @@
       }
       return cache;
     });
-    if (activeConfig(config)) onUpdate(next);
   }
   async function lastSyncAt(config) {
     return await record(lastSyncKey(config)) || null;
@@ -252,39 +273,49 @@
       const token = await record(tokenKey(config));
       if (!activeConfig(config)) return;
       if (!token) throw new Error("Reconnect Turso in Settings.");
-      const id = await identity(config.origin, token);
-      if (id !== config.id) throw new Error("The Turso library changed. Reconnect in Settings.");
-      await pullRecentCutoff(config, token, onUpdate);
+      let local = await load(config);
+      const initialStatements = [[identitySQL], [cutoffSQL]];
+      if (!local.pending.length) initialStatements.push([PULL_SQL, [local.cursor]]);
+      const [identityResult, cutoffResult, firstPage] = await executeBatch(config.origin, token, initialStatements);
+      if (!activeConfig(config)) return;
+      if (libraryIdentity(identityResult) !== config.id) throw new Error("The Turso library changed. Reconnect in Settings.");
+      const firstCursor = local.cursor;
+      local = await applyRecentCutoff(config, cutoffResult, local);
+      let prefetched = local.cursor === firstCursor ? firstPage : null;
+
       while (activeConfig(config)) {
-        const local = await load(config);
         const outgoing = local.pending.slice(0, 4);
         if (outgoing.length) {
           const placeholders = outgoing.map(() => "(?,?)").join(",");
           await execute(config.origin, token,
             `INSERT INTO flurb_cloud_changes(id,body) VALUES ${placeholders} ON CONFLICT(id) DO NOTHING`,
-            outgoing.flatMap((entry) => [entry.id, JSON.stringify(entry.events)]));
+            outgoing.flatMap(entry => [entry.id, JSON.stringify(entry.events)]));
+          prefetched = null;
         }
         const batch = [];
         let cursor = local.cursor;
+        let exhausted = false;
         for (let page = 0; page < PULL_PAGES_PER_SAVE && activeConfig(config); page += 1) {
-          const rows = await execute(config.origin, token, PULL_SQL, [cursor]);
-          if (!rows.length) break;
+          const rows = prefetched ? resultRows(prefetched) : await execute(config.origin, token, PULL_SQL, [cursor]);
+          prefetched = null;
+          if (!rows.length) {
+            exhausted = true;
+            break;
+          }
           const last = rows.at(-1)[0];
           if (!Number.isSafeInteger(last) || last <= cursor) throw new Error("Invalid Turso cursor.");
           cursor = last;
           batch.push(...rows);
         }
         if (!activeConfig(config)) return;
-        if (!batch.length) {
-          const snapshot = await load(config);
-          if (!activeConfig(config)) return;
-          onUpdate(snapshot);
-          if (snapshot.pending.length) return;
+        if (batch.length) local = await record(cacheKey(config), saved => applyPage(saved || emptyCache(), batch));
+        if (!activeConfig(config)) return;
+        onUpdate(local);
+        if (exhausted && !local.pending.length) {
           const syncedAt = Date.now();
-          return record(lastSyncKey(config), (previous) => Math.max(previous || 0, syncedAt));
+          return record(lastSyncKey(config), previous => Math.max(previous || 0, syncedAt));
         }
-        const next = await record(cacheKey(config), (saved) => applyPage(saved || emptyCache(), batch));
-        if (activeConfig(config)) onUpdate(next);
+        if (!batch.length) return;
       }
     };
     if (navigator.locks) return navigator.locks.request(cacheKey(config), run);

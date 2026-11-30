@@ -131,7 +131,6 @@
     shuffle: false,
     playback: null,
     audioTrackId: null,
-    audioLinkExpires: 0,
     audioObjectURL: null,
     bufferingAudio: false,
     playbackPosition: 0,
@@ -234,6 +233,7 @@
     const accessToken = await ensureAccessToken();
     const response = await fetch(`${API}${path}`, {
       priority: path === "/files/get_temporary_link" ? "high" : "auto",
+      signal: path === "/files/get_temporary_link" ? AbortSignal.timeout(8000) : undefined,
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -1389,6 +1389,9 @@
 
   let runningCloud;
   let cloudSyncRequested = false;
+  const cloudPollInterval = 10000;
+  let nextCloudPoll = 0;
+  let cloudFailureCount = 0;
   async function syncCloud() {
     cloudSyncRequested = true;
     if (runningCloud || !state.cloud) return;
@@ -1398,8 +1401,6 @@
         cloudSyncRequested = false;
         const config = state.cloud;
         try {
-          applyCloudSnapshot(await FlurbCloud.load(config), config);
-          if (config !== state.cloud) continue;
           if (!navigator.onLine) {
             setCloudStatus("offline");
             continue;
@@ -1408,12 +1409,16 @@
           setCloudStatus("syncing");
           const syncedAt = await FlurbCloud.sync(config, (snapshot) => applyCloudSnapshot(snapshot, config));
           if (config === state.cloud) {
+            cloudFailureCount = 0;
+            nextCloudPoll = Date.now() + cloudPollInterval;
             if (syncedAt) state.cloudLastSyncAt = syncedAt;
             setCloudStatus(state.cloudSnapshot?.pending.length ? "pending" : "synced");
           }
         } catch (error) {
           if (config !== state.cloud) continue;
           if (navigator.onLine) {
+            cloudFailureCount += 1;
+            nextCloudPoll = Date.now() + Math.min(60000, cloudPollInterval * 2 ** Math.min(cloudFailureCount, 3));
             setCloudStatus("paused", error.message || "Could not reach Turso.");
             if (!state.cloudSnapshot?.cursor && !state.catalog.size) showNotice(`Turso sync paused. ${state.cloudStatus}`, "error");
           } else setCloudStatus("offline");
@@ -1434,6 +1439,8 @@
     }
     saveViewScroll();
     state.cloud = config;
+    cloudFailureCount = 0;
+    nextCloudPoll = 0;
     recentAlbumTiles.clear();
     state.cloudSnapshot = null;
     state.recentAlbumCache = null;
@@ -3074,28 +3081,40 @@
       if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type;
     } catch (_) {}
   }
-  async function startAudio() {
+  let cancelAudioStart;
+  function startAudio() {
+    cancelAudioStart?.();
     setAudioSessionType("playback");
     const { audio } = els;
-    let timeout;
-    let resetTimeout;
-    const stalled = new Promise((_, reject) => {
-      resetTimeout = () => {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => reject(new DOMException("No audio data arrived for 30 seconds.", "TimeoutError")), 30000);
+    return new Promise((resolve, reject) => {
+      const finish = error => {
+        clearTimeout(deadline);
+        audio.removeEventListener("playing", onPlaying);
+        audio.removeEventListener("error", onError);
+        if (cancelAudioStart === cancel) cancelAudioStart = null;
+        if (error) reject(error);
+        else resolve();
       };
-      resetTimeout();
+      const onPlaying = () => { if (!audio.paused && audio.readyState >= 2) finish(); };
+      const onError = () => finish(new Error("The audio stream failed before playback started."));
+      const cancel = () => finish(new DOMException("Playback request was superseded.", "AbortError"));
+      const deadline = setTimeout(() => finish(new DOMException("The stream did not start playing in time.", "TimeoutError")), 8000);
+      cancelAudioStart = cancel;
+      audio.addEventListener("playing", onPlaying);
+      audio.addEventListener("error", onError);
+      try {
+        // Invoke play on the original click or lock-screen action's call stack.
+        Promise.resolve(audio.play()).then(() => {
+          if (!audio.paused && !audio.seeking && audio.readyState >= 3) finish();
+        }, finish);
+      } catch (error) {
+        finish(error);
+      }
     });
-    audio.addEventListener("progress", resetTimeout);
-    try {
-      await Promise.race([audio.play(), stalled]);
-    } finally {
-      clearTimeout(timeout);
-      audio.removeEventListener("progress", resetTimeout);
-    }
   }
   function playbackFailure(error) {
     if (error.name === "NotAllowedError") return "The browser blocked playback. Tap Play to try again.";
+    if (error.name === "TimeoutError") return "The stream did not start playing in time.";
     const messages = {
       2: "The audio stream was interrupted while loading.",
       3: "The browser couldn’t decode the audio file.",
@@ -3111,7 +3130,6 @@
     els.audio.src = state.audioObjectURL || entry.link;
     if (previousObjectURL) URL.revokeObjectURL(previousObjectURL);
     state.audioTrackId = track.id;
-    state.audioLinkExpires = entry.expires;
     if (position > 0) els.audio.currentTime = position;
     const started = startAudio();
     renderProgress();
@@ -3121,6 +3139,7 @@
     const track = state.catalog.get(FlurbPlayback.current(state.playback));
     if (!track) return;
     const requestId = ++state.playRequest;
+    cancelAudioStart?.();
     state.loadingTrack = true;
     state.current = track;
     state.bufferingAudio = true;
@@ -3151,7 +3170,8 @@
       if (requestId !== state.playRequest) return;
       if (error) {
         if (error.name === "TimeoutError") els.audio.pause();
-        if ((!entry.link && !entry.blob) || refreshLink || error.name === "NotAllowedError") throw error;
+        const canRetry = entry.link || entry.blob || error.name === "TimeoutError" || error instanceof TypeError;
+        if (!canRetry || refreshLink || error.name === "NotAllowedError" || !navigator.onLine) throw error;
         const replacement = playbackLink(track, true, Boolean(entry.blob) && navigator.onLine);
         await replacement.pending;
         if (requestId !== state.playRequest) return;
@@ -3167,7 +3187,10 @@
     } finally {
       if (requestId === state.playRequest) {
         state.loadingTrack = false;
-        if (els.audio.paused) setAudioSessionType("auto");
+        if (els.audio.paused) {
+          state.bufferingAudio = false;
+          setAudioSessionType("auto");
+        }
         pumpArtworkQueue();
         setPlayerMetadata(state.current);
         updatePlayingRows();
@@ -3175,17 +3198,15 @@
     }
   }
   async function resumePlayback() {
-    if (state.loadingTrack) return;
+    if (state.loadingTrack || cancelAudioStart) return;
     if (!state.playback || state.playback.finished) return startPlayback();
     const { audio } = els;
     if (state.audioTrackId !== state.current?.id) return playQueuedTrack();
-    const position = audio.currentTime;
-    if (audio.error || state.audioLinkExpires <= Date.now()) {
-      return playQueuedTrack({ position, refreshLink: true });
-    }
+    const position = audio.error ? state.playbackPosition : audio.currentTime;
+    if (audio.error || !audio.getAttribute("src")) return playQueuedTrack({ position, refreshLink: true });
     const requestId = ++state.playRequest;
     try {
-      // Call play in the media action itself so Safari can use the lock-screen gesture.
+      // Buffered audio can still resume even when the link's refresh window has passed.
       await startAudio();
       if (requestId === state.playRequest) {
         hideNotice();
@@ -3194,19 +3215,19 @@
     } catch (error) {
       if (requestId !== state.playRequest) return;
       if (error.name === "TimeoutError") audio.pause();
-      if (error.name === "NotAllowedError") {
-        if (audio.paused) setAudioSessionType("auto");
+      if (error.name === "NotAllowedError" || !navigator.onLine) {
         showNotice(playbackFailure(error), "error");
         return;
       }
       return playQueuedTrack({ position, refreshLink: true });
     }
   }
-  function pausePlayback() {
+  function pausePlayback({ releaseSession = false } = {}) {
     state.playRequest += 1;
+    cancelAudioStart?.();
     state.loadingTrack = false;
     els.audio.pause();
-    setAudioSessionType("auto");
+    if (releaseSession) setAudioSessionType("auto");
     state.bufferingAudio = false;
     pumpArtworkQueue();
     if (state.current) setPlayerMetadata(state.current);
@@ -3667,7 +3688,7 @@
   setInterval(() => {
     refreshRecentCutoff();
     if ((offlinePlan?.enabled && offlineCutoff !== recentCutoff()) || Date.now() >= offlineRetryAt) configureOfflineAudio();
-    syncCloud();
+    if (!document.hidden && navigator.onLine && !runningCloud && Date.now() >= nextCloudPoll) syncCloud();
   }, 5000);
   setInterval(checkVisibleArtwork, ARTWORK_REVISION_INTERVAL);
   els.play.addEventListener("click", () => {
@@ -3709,10 +3730,7 @@
     if (els.audio.paused && !state.loadingTrack) state.bufferingAudio = false;
     renderProgress();
   });
-  els.audio.addEventListener("pause", () => {
-    if (!state.loadingTrack && els.audio.paused && !els.audio.ended) setAudioSessionType("auto");
-    updatePlayingRows();
-  });
+  els.audio.addEventListener("pause", updatePlayingRows);
   els.audio.addEventListener("ended", () => {
     if (!state.playback || state.repeat === "one" || state.audioTrackId !== state.current?.id) return;
     if (!playNext()) {
@@ -3731,7 +3749,7 @@
 
   navigator.audioSession?.addEventListener?.("statechange", () => {
     if (navigator.audioSession.state === "interrupted" && (state.loadingTrack || navigator.audioSession.type === "playback")) {
-      pausePlayback();
+      pausePlayback({ releaseSession: true });
     }
     renderProgress();
   });
