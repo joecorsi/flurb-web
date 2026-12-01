@@ -1412,6 +1412,11 @@
   }
   function sendCloudStatus() {
     updateDesktopSyncIndicator();
+    const mobileSync = $("#mobile-sync-status");
+    const label = cloudStatusLabels[state.cloudPhase] || "Turso is not connected";
+    mobileSync.dataset.phase = state.cloudPhase;
+    mobileSync.title = label;
+    $("#mobile-sync-label").textContent = label;
     if (els.settingsOverlay.hidden) return;
     $("#settings-frame").contentWindow?.postMessage({
       type: "flurb-turso-status",
@@ -3507,6 +3512,10 @@
     if (!desktopLayout.matches && document.activeElement === els.search) event.preventDefault();
   });
   els.viewButton.addEventListener("click", () => {
+    if (!desktopLayout.matches) {
+      els.search.blur();
+      els.librarySticky.classList.remove("is-search-focused");
+    }
     els.viewMenu.hidden = !els.viewMenu.hidden;
     els.viewButton.setAttribute("aria-expanded", String(!els.viewMenu.hidden));
   });
