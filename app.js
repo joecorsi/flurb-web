@@ -2910,6 +2910,10 @@
         document.querySelectorAll(".track-overflow-menu").forEach((other) => { if (other !== menu) other.hidden = true; });
         menu.hidden = !menu.hidden;
         menu.classList.remove("opens-up");
+        if (!menu.hidden) {
+          const right = overflow.getBoundingClientRect().right - els.viewButton.getBoundingClientRect().right;
+          menu.style.insetInlineEnd = `${right}px`;
+        }
         if (!menu.hidden && menu.getBoundingClientRect().bottom > Math.min(window.innerHeight, els.player.getBoundingClientRect().top)) {
           menu.classList.add("opens-up");
         }
