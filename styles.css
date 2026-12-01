@@ -892,6 +892,15 @@ body.is-embedded .settings-back { display: none; }
   background: var(--row-fill, transparent) !important;
 }
 
+/* Frame the playlist creation row without changing its height. */
+.library-row.playlist-create::before {
+  position: absolute;
+  inset: 0 0 0 -10px;
+  border-block: 1px solid #333;
+  content: "";
+  pointer-events: none;
+}
+
 /* Alphabet dividers share the artwork column; keep their label centered there. */
 .library-letter-row { padding: 0 !important; }
 .library-letter-marker { flex: 0 0 44px; width: 44px; margin: 0; padding: 0; color: #fff; text-align: center; }
