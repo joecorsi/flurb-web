@@ -1879,6 +1879,7 @@
       state.viewMode === "playlists" && state.activePlaylistId === button.dataset.playlistId));
   }
   function arrangeDesktopControls() {
+    els.newPlaylistName.type = desktopLayout.matches ? "text" : "search";
     const search = els.search.closest(".search-box");
     if (desktopLayout.matches) {
       $(".desktop-search").append(search);

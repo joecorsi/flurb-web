@@ -2288,6 +2288,12 @@ html { -webkit-tap-highlight-color: transparent; }
 
 
 @media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
+  #new-playlist-name[type="search"] {
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  #new-playlist-name::-webkit-search-decoration,
+  #new-playlist-name::-webkit-search-cancel-button { display: none; }
   .new-playlist {
     position: fixed;
     inset: var(--visual-viewport-top, 0px) 0 var(--visual-viewport-bottom, 0px);
