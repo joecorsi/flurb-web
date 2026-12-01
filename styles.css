@@ -2289,6 +2289,8 @@ html { -webkit-tap-highlight-color: transparent; }
 
 @media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
   .player { grid-template-areas: "track" "seek" "transport"; }
+  .player .player-track { margin-bottom: 10px; }
+  .player .transport { margin-block: 4px; }
   .player .transport :is(.icon-button, .play-button) {
     width: min(100%, 48px);
     height: 48px;
