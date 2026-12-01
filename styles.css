@@ -2299,20 +2299,43 @@ html { -webkit-tap-highlight-color: transparent; }
     inset: var(--visual-viewport-top, 0px) 0 var(--visual-viewport-bottom, 0px);
     max-height: min(36rem, calc(var(--keyboard-viewport-height, 100dvh) - 20px));
   }
-  .player { grid-template-areas: "track" "seek" "transport"; }
-  .player .player-track { margin-bottom: 5px; }
-  .player .transport { margin-block: -1px 34px; }
+  .player {
+    grid-template-areas: "track" "seek" "transport";
+    gap: 6px;
+    padding: 10px 12px max(14px, env(safe-area-inset-bottom));
+  }
+  .player .player-track {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    min-height: 48px;
+    gap: 10px;
+  }
+  .player-artwork-button, .player-artwork-shell { width: 48px; height: 48px; }
+  .player .now-playing { align-items: stretch; text-align: left; gap: 4px; }
+  .player .now-playing strong { font-size: 15px; }
+  .player #now-album { font-size: 12px; }
+  .player .transport {
+    width: min(100%, 260px);
+    margin: 0 auto;
+  }
   .player .transport :is(.icon-button, .play-button) {
     width: min(100%, 48px);
     height: 48px;
   }
   .player .transport .icon-button svg { width: 19.8px; height: 19.8px; }
+  .player .transport .play-button {
+    border-radius: 50%;
+    background: #38343d;
+  }
+  .player .transport .play-button:hover:not(:disabled),
+  .player .transport .play-button:active:not(:disabled) { background: #494052; }
   .player .transport .play-button svg { width: 26.4px; height: 26.4px; }
   .player .scrubber-row {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-    gap: 10px;
+    grid-template-columns: 37px minmax(0, 1fr) 37px;
+    gap: 8px;
   }
+  .player .time-label { font-size: 12px; }
+  #progress.range-input { height: 30px; }
   .library-sticky {
     grid-template-columns: var(--top-row-height) minmax(0, 1fr);
     column-gap: 10px;
