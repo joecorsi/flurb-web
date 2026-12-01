@@ -535,7 +535,16 @@
       renderLucideIcons(host);
     }
   }
+  function syncSettingsPlayerClearance() {
+    const root = $("#settings-frame").contentDocument?.documentElement;
+    if (!root) return;
+    const player = els.player.getBoundingClientRect();
+    if (document.body.classList.contains("is-mobile-settings") && player.height) {
+      root.style.setProperty("--settings-player-clearance", `${Math.max(0, window.innerHeight - player.top) + 10}px`);
+    } else root.style.removeProperty("--settings-player-clearance");
+  }
   function restoreSettingsScroll() {
+    syncSettingsPlayerClearance();
     const frame = $("#settings-frame");
     const saved = Number(localStorage.getItem("flurb.settingsScroll"));
     if (saved > 0) frame.contentWindow.scrollTo({ top: saved, behavior: "instant" });
@@ -566,6 +575,7 @@
     els.trackList.inert = inline;
     els.settingsOverlay.querySelector(".settings-dialog").setAttribute("aria-modal", String(!inline));
     if (inline) els.search.blur();
+    syncSettingsPlayerClearance();
     updateConnection();
   }
   function closeSettings(restoreFocus = true) {
@@ -3418,6 +3428,7 @@
     if (stickyHeight > 0) document.documentElement.style.setProperty("--library-sticky-height", `${stickyHeight}px`);
     const playerHeight = els.player.getBoundingClientRect().height;
     if (playerHeight > 0) document.documentElement.style.setProperty("--player-height", `${playerHeight}px`);
+    if (!els.settingsOverlay.hidden) syncSettingsPlayerClearance();
   }
   let viewportSyncPending = false;
   function scheduleViewportSync() {

@@ -868,6 +868,7 @@ html, body { touch-action: pan-y; overscroll-behavior-x: contain; }
 .settings-close svg { width: 1.2rem; height: 1.2rem; }
 .settings-frame { flex: 1 1 auto; width: 100%; min-height: 0; border: 0; background: #111213; }
 body.is-embedded .settings-back { display: none; }
+body.is-embedded .settings-shell { padding-bottom: max(1rem, var(--settings-player-clearance, 0px), env(safe-area-inset-top), env(safe-area-inset-bottom)); }
 
 .track-list { padding-left: 10px; }
 
@@ -2288,6 +2289,16 @@ html { -webkit-tap-highlight-color: transparent; }
 
 
 @media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
+  :root {
+    --mobile-player-lift: max(32px, calc(env(safe-area-inset-bottom) + 18px));
+    --mobile-player-clearance: calc(var(--player-height, 165px) + var(--mobile-player-lift) + 10px);
+  }
+  .app-shell { position: relative; }
+  .track-list { padding-bottom: var(--mobile-player-clearance); }
+  body.is-keyboard-open .track-list { padding-bottom: 1rem; }
+  .artwork-viewer { bottom: 0 !important; }
+  .notice.error { bottom: var(--mobile-player-clearance); }
+  body.is-keyboard-open .notice.error { bottom: calc(var(--visual-viewport-bottom, 0px) + 10px); }
   #new-playlist-input[type="search"] {
     appearance: none;
     -webkit-appearance: none;
@@ -2300,9 +2311,26 @@ html { -webkit-tap-highlight-color: transparent; }
     max-height: min(36rem, calc(var(--keyboard-viewport-height, 100dvh) - 20px));
   }
   .player {
+    position: absolute;
+    z-index: 45;
+    inset: auto 10px var(--mobile-player-lift);
+    width: min(480px, calc(100% - 20px));
+    margin-inline: auto;
     grid-template-areas: "track" "seek" "transport";
     gap: 6px;
-    padding: 10px 12px max(14px, env(safe-area-inset-bottom));
+    padding: 10px 12px 12px;
+    overflow: hidden;
+    border: 1px solid #ffffff24;
+    border-radius: 20px;
+    background: #202024;
+    box-shadow: 0 8px 28px #0006;
+  }
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .player {
+      background: rgb(28 30 32 / 76%);
+      -webkit-backdrop-filter: blur(18px) saturate(1.25);
+      backdrop-filter: blur(18px) saturate(1.25);
+    }
   }
   .player .player-track {
     grid-template-columns: 48px minmax(0, 1fr) auto;
@@ -2449,7 +2477,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .is-mobile-settings .breadcrumbs { visibility: hidden; }
   .is-mobile-settings .settings-overlay {
     z-index: 30;
-    inset: var(--library-sticky-height) 0 var(--player-height, 0px);
+    inset: var(--library-sticky-height) 0 0;
     display: flex;
     padding: 0;
     background: #111213;
