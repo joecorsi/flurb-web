@@ -2296,7 +2296,8 @@ html { -webkit-tap-highlight-color: transparent; }
   .app-shell { position: relative; }
   .track-list { padding-bottom: var(--mobile-player-clearance); }
   body.is-keyboard-open .track-list { padding-bottom: 1rem; }
-  .artwork-viewer { bottom: 0 !important; }
+  .artwork-viewer-art { inset: 8px 10px; container-type: size; }
+  .artwork-viewer-cover { width: min(100%, 100cqh); }
   .notice.error { bottom: var(--mobile-player-clearance); }
   body.is-keyboard-open .notice.error { bottom: calc(var(--visual-viewport-bottom, 0px) + 10px); }
   #new-playlist-input[type="search"] {
@@ -2318,7 +2319,7 @@ html { -webkit-tap-highlight-color: transparent; }
     margin-inline: auto;
     grid-template-areas: "track" "seek" "transport";
     gap: 6px;
-    padding: 10px 12px 12px;
+    padding: 10px 10px 12px;
     overflow: hidden;
     border: 1px solid #ffffff24;
     border-radius: 20px;
