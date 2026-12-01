@@ -471,7 +471,9 @@
     els.breadcrumbs.replaceChildren();
     const scroller = document.createElement("span");
     scroller.className = "breadcrumbs-path";
-    els.breadcrumbs.append(scroller);
+    const rootSlot = document.createElement("span");
+    rootSlot.className = "breadcrumb-root-slot";
+    els.breadcrumbs.append(rootSlot, scroller);
     const rootLabel = state.viewMode === "recent" ? "recent" : state.viewMode === "favorites" ? "favorites" : state.viewMode === "playlists" ? "playlists" : "lib";
     let foldersDepth = 0;
     const addCrumb = (name, current, onClick, depth = 0, isRoot = false) => {
@@ -495,7 +497,7 @@
         if (!els.artworkViewer.hidden) closeArtworkViewer();
         onClick();
       });
-      scroller.append(crumb);
+      (isRoot ? rootSlot : scroller).append(crumb);
       if (isRoot) renderLucideIcons(crumb);
     };
     if (state.viewMode === "playlists") {

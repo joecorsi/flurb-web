@@ -2330,15 +2330,19 @@ html { -webkit-tap-highlight-color: transparent; }
   .mode-select { min-width: 0; }
   #view-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .breadcrumb-row { position: relative; grid-column: 1 / -1; }
-  .breadcrumbs-path { padding-inline-end: 32px; }
-  .breadcrumbs-path .breadcrumb-root {
-    position: sticky;
-    left: 0;
+  .breadcrumbs { position: relative; }
+  .breadcrumbs-path { padding-inline: calc(var(--top-row-height) + 6px) 32px; }
+  .breadcrumb-root-slot {
+    position: absolute;
+    inset: 0 auto 0 0;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    padding-inline-end: 6px;
+    background: #111213;
+    pointer-events: none;
   }
-  .breadcrumbs-path .breadcrumb-root:not(.current) {
-    background: color-mix(in srgb, white calc(var(--breadcrumb-opacity, 1) * 100%), #111213);
-  }
+  .breadcrumb-root-slot .breadcrumb-root { pointer-events: auto; }
   .mobile-sync-status {
     position: absolute;
     inset: 0 0 0 auto;
