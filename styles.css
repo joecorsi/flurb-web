@@ -2288,11 +2288,13 @@ html { -webkit-tap-highlight-color: transparent; }
 
 
 @media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
-  .player { grid-template-areas: "track" "transport" "seek"; }
+  .player { grid-template-areas: "track" "seek" "transport"; }
   .player .transport :is(.icon-button, .play-button) {
-    width: min(100%, 44px);
-    height: 44px;
+    width: min(100%, 48px);
+    height: 48px;
   }
+  .player .transport .icon-button svg { width: 19.8px; height: 19.8px; }
+  .player .transport .play-button svg { width: 26.4px; height: 26.4px; }
   .player .scrubber-row {
     display: grid;
     grid-template-columns: 34px minmax(0, 1fr) 34px;
