@@ -3513,14 +3513,35 @@
     els.search.value = "";
     updateSearchResults();
   });
+  function mobileSearchIsOpen() {
+    return !desktopLayout.matches && els.librarySticky.classList.contains("is-search-focused");
+  }
+  function dismissMobileSearch() {
+    els.search.blur();
+    els.librarySticky.classList.remove("is-search-focused");
+  }
+  let tappedWithSearchOpen = false;
+  document.addEventListener("pointerdown", () => {
+    tappedWithSearchOpen = mobileSearchIsOpen();
+  }, true);
+  document.addEventListener("pointercancel", () => {
+    tappedWithSearchOpen = false;
+  }, true);
+  document.addEventListener("click", event => {
+    const wasOpen = mobileSearchIsOpen() || (event.detail > 0 && tappedWithSearchOpen);
+    tappedWithSearchOpen = false;
+    if (!wasOpen || event.target.closest(".search-box")) return;
+    const navigation = event.target.closest("#view-button, .breadcrumb-root");
+    dismissMobileSearch();
+    if (navigation) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
   els.viewButton.addEventListener("pointerdown", event => {
     if (!desktopLayout.matches && document.activeElement === els.search) event.preventDefault();
   });
   els.viewButton.addEventListener("click", () => {
-    if (!desktopLayout.matches) {
-      els.search.blur();
-      els.librarySticky.classList.remove("is-search-focused");
-    }
+    if (!desktopLayout.matches) dismissMobileSearch();
     els.viewMenu.hidden = !els.viewMenu.hidden;
     els.viewButton.setAttribute("aria-expanded", String(!els.viewMenu.hidden));
   });

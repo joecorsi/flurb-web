@@ -2378,7 +2378,6 @@ html { -webkit-tap-highlight-color: transparent; }
     height: 14px;
   }
   .mode-menu .view-option-check { flex-basis: 14px; }
-  .track-overflow-menu > button { padding-inline-end: 18px; }
   .is-mobile-settings .track-list { visibility: hidden; }
   .is-mobile-settings .breadcrumbs { visibility: hidden; }
   .is-mobile-settings .settings-overlay {
