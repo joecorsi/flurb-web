@@ -2294,8 +2294,8 @@ html { -webkit-tap-highlight-color: transparent; }
     max-height: min(36rem, calc(var(--keyboard-viewport-height, 100dvh) - 20px));
   }
   .player { grid-template-areas: "track" "seek" "transport"; }
-  .player .player-track { margin-bottom: 10px; }
-  .player .transport { margin-block: 4px; }
+  .player .player-track { margin-bottom: 5px; }
+  .player .transport { margin-block: 9px; }
   .player .transport :is(.icon-button, .play-button) {
     width: min(100%, 48px);
     height: 48px;
