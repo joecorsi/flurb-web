@@ -2296,6 +2296,8 @@ html { -webkit-tap-highlight-color: transparent; }
   .app-shell { position: relative; }
   .track-list { padding-bottom: var(--mobile-player-clearance); }
   body.is-keyboard-open .track-list { padding-bottom: 1rem; }
+  body.is-artwork-viewing .library { background: #111213; }
+  body.is-artwork-viewing .track-list { visibility: hidden; }
   .artwork-viewer-art { inset: 8px 10px; container-type: size; }
   .artwork-viewer-cover { width: min(100%, 100cqh); }
   .notice.error { bottom: var(--mobile-player-clearance); }
@@ -2315,8 +2317,9 @@ html { -webkit-tap-highlight-color: transparent; }
     position: absolute;
     z-index: 45;
     inset: auto 10px var(--mobile-player-lift);
-    width: min(480px, calc(100% - 20px));
-    margin-inline: auto;
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
     grid-template-areas: "track" "seek" "transport";
     gap: 6px;
     padding: 10px 10px 12px;
@@ -2351,12 +2354,6 @@ html { -webkit-tap-highlight-color: transparent; }
     height: 48px;
   }
   .player .transport .icon-button svg { width: 19.8px; height: 19.8px; }
-  .player .transport .play-button {
-    border-radius: 50%;
-    background: #38343d;
-  }
-  .player .transport .play-button:hover:not(:disabled),
-  .player .transport .play-button:active:not(:disabled) { background: #494052; }
   .player .transport .play-button svg { width: 26.4px; height: 26.4px; }
   .player .scrubber-row {
     display: grid;
