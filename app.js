@@ -2285,6 +2285,7 @@
     els.newPlaylistForm.reset();
     els.newPlaylistMessage.textContent = "";
     els.newPlaylist.showModal();
+    scheduleViewportSync();
   }
   async function createPlaylist(name, track) {
     const id = crypto.randomUUID();
@@ -3391,7 +3392,7 @@
       if (keyboardOpen) {
         // Blur can fire before Safari has moved the visual viewport back down.
         keyboardOpen = heightLost > 70 || bottomInset > 40;
-      } else if (document.activeElement === els.search) {
+      } else if (document.activeElement === els.search || els.newPlaylist.open) {
         keyboardOpen = heightLost > 100 || bottomInset > 100;
         keyboardBaselineHeight = Math.max(keyboardBaselineHeight, viewport.height);
       } else {
@@ -3720,6 +3721,7 @@
     }
   });
   els.newPlaylistCancel.addEventListener("click", () => els.newPlaylist.close());
+  els.newPlaylist.addEventListener("close", scheduleViewportSync);
   els.newPlaylist.addEventListener("cancel", (event) => { if (newPlaylistBusy) event.preventDefault(); });
   els.settingsLink.addEventListener("click", (event) => { event.preventDefault(); openSettings(); });
   els.settingsButton.addEventListener("click", openSettings);
