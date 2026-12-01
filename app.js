@@ -1114,7 +1114,7 @@
     flac: "audio/flac", m4a: "audio/mp4", mp3: "audio/mpeg", mp4: "audio/mp4",
     oga: "audio/ogg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", webm: "audio/webm"
   };
-  const savedIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20h14M7 10l3 3 7-7"/></svg>';
+  const savedIcon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21h20M4 10l5 5L20 4"/></svg>';
   $("#now-saved").innerHTML = savedIcon;
   function offlineTrackKey(track) {
     if (!track || !state.cloud || !state.libraryFolder) return null;

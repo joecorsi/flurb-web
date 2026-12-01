@@ -1565,8 +1565,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .turso-sync-details { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 
 .player-track-actions { grid-area: favorite; display: flex; align-items: center; gap: 4px; }
-.track-saved { flex: none; display: inline-grid; place-items: center; width: 16px; color: #89898c; }
+.track-saved { flex: none; display: inline-grid; place-items: center; width: 1.1rem; color: #89898c; }
 .track-saved[hidden] { display: none; }
+.track-saved svg { width: 100%; height: auto; }
 /* Keep the tap target generous while showing a compact switch. */
 .settings-switch {
   display: grid;
@@ -2160,6 +2161,7 @@ html { -webkit-tap-highlight-color: transparent; }
 
   .track-row .track-actions .icon-button { width: 24px; height: 24px; transition: none; }
   .track-row .track-actions .icon-button svg { width: 15px; height: 15px; }
+  .track-row .track-saved { width: 15px; }
 
   .player {
     grid-area: player;
@@ -2316,7 +2318,7 @@ html { -webkit-tap-highlight-color: transparent; }
   .player {
     position: absolute;
     z-index: 45;
-    inset: auto 10px var(--mobile-player-lift);
+    inset: auto 20px var(--mobile-player-lift);
     width: auto;
     max-width: none;
     margin-inline: 0;
