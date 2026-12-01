@@ -1651,7 +1651,7 @@ html { -webkit-tap-highlight-color: transparent; }
 #build-message-row[hidden] { display: none; }
 
 .table-sticky, .table-summary, .desktop-column-viewport, .table-scroll, .player-title-line { display: contents; }
-.desktop-sync-status, .mobile-sync-status { display: none; }
+.desktop-sync-status, .mobile-sync-status, .mobile-search-toggle { display: none; }
 .desktop-sidebar, .desktop-track-menu, .desktop-table-heading, .desktop-track-cell, .artwork-viewer-close { display: none; }
 
 @media (min-width: 700px) and (pointer: fine), (min-width: 700px) and (min-height: 700px) {
@@ -2278,9 +2278,23 @@ html { -webkit-tap-highlight-color: transparent; }
 
 @media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
   .library-sticky {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: var(--top-row-height) minmax(0, 1fr);
     column-gap: 10px;
   }
+  .mobile-search-toggle {
+    display: grid;
+    width: var(--top-row-height);
+    height: var(--top-row-height);
+    place-items: center;
+    padding: 0;
+    border: 1px solid #3a3c3f;
+    border-radius: 4px;
+    background: #1c1e20;
+    color: #a9abad;
+  }
+  .mobile-search-toggle svg { width: 20px; height: 20px; }
+  .library-sticky:not(.is-search-focused) .search-box,
+  .library-sticky.is-search-focused .mobile-search-toggle { display: none; }
   .library-sticky.is-search-focused {
     grid-template-columns: minmax(0, 1fr) var(--top-row-height);
   }
@@ -2305,12 +2319,21 @@ html { -webkit-tap-highlight-color: transparent; }
   #view-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .breadcrumb-row { position: relative; grid-column: 1 / -1; }
   .breadcrumbs-path { padding-inline-end: 32px; }
+  .breadcrumbs-path .breadcrumb-root {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  .breadcrumbs-path .breadcrumb-root:not(.current) {
+    background: color-mix(in srgb, white calc(var(--breadcrumb-opacity, 1) * 100%), #111213);
+  }
   .mobile-sync-status {
     position: absolute;
     inset: 0 0 0 auto;
     display: grid;
     width: 29px;
-    place-items: center;
+    align-items: center;
+    justify-items: end;
     background: #111213;
     color: #a0a0a2;
     pointer-events: none;

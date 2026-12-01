@@ -260,6 +260,7 @@
   }
   function updateConnection() {
     els.search.disabled = !state.cloud || document.body.classList.contains("is-mobile-settings");
+    $("#mobile-search-toggle").disabled = els.search.disabled;
     els.clearSearch.disabled = els.search.disabled || !els.search.value;
     updateQuickActions();
   }
@@ -3470,6 +3471,10 @@
       if (saved) scroller.scrollTo({ top: saved.top, behavior: "instant" });
     }
   }
+  $("#mobile-search-toggle").addEventListener("click", () => {
+    els.librarySticky.classList.add("is-search-focused");
+    els.search.focus();
+  });
   els.search.addEventListener("input", updateSearchResults);
   els.search.addEventListener("focus", () => {
     els.librarySticky.classList.add("is-search-focused");
