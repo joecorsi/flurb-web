@@ -259,7 +259,7 @@
     return payload;
   }
   function updateConnection() {
-    els.search.disabled = !state.cloud;
+    els.search.disabled = !state.cloud || document.body.classList.contains("is-mobile-settings");
     els.clearSearch.disabled = els.search.disabled || !els.search.value;
     updateQuickActions();
   }
@@ -434,17 +434,21 @@
   }
   function updateQuickActions() {
     if (desktopLayout.matches) updateDesktopNavigation();
-    els.viewLabel.textContent = state.viewMode === "recent" ? "Recently added" : state.viewMode === "favorites" ? "Favorites" : state.viewMode === "playlists" ? "Playlists" : "Library";
+    const inlineSettings = document.body.classList.contains("is-mobile-settings");
+    els.viewLabel.textContent = inlineSettings ? "Settings" : state.viewMode === "recent" ? "Recently added" : state.viewMode === "favorites" ? "Favorites" : state.viewMode === "playlists" ? "Playlists" : "Library";
+    els.viewButton.setAttribute("aria-label", `View: ${els.viewLabel.textContent}`);
+    $("#mobile-settings-option").setAttribute("aria-checked", String(inlineSettings));
     els.recentCount.textContent = String(recentAlbumWindow().trackCount);
     els.libraryCount.textContent = String(state.catalog.size);
     els.favoritesCount.textContent = String(state.favorites.size);
     els.playlistsCount.textContent = String(state.playlists.length);
-    els.recentOption.setAttribute("aria-checked", String(state.viewMode === "recent"));
-    els.favoritesOption.setAttribute("aria-checked", String(state.viewMode === "favorites"));
-    els.playlistsOption.setAttribute("aria-checked", String(state.viewMode === "playlists"));
-    els.libraryOption.setAttribute("aria-checked", String(state.viewMode === "library"));
+    els.recentOption.setAttribute("aria-checked", String(!inlineSettings && state.viewMode === "recent"));
+    els.favoritesOption.setAttribute("aria-checked", String(!inlineSettings && state.viewMode === "favorites"));
+    els.playlistsOption.setAttribute("aria-checked", String(!inlineSettings && state.viewMode === "playlists"));
+    els.libraryOption.setAttribute("aria-checked", String(!inlineSettings && state.viewMode === "library"));
   }
   function setViewMode(view) {
+    if (!desktopLayout.matches && !els.settingsOverlay.hidden) closeSettings(false);
     saveViewScroll();
     if (view !== state.viewMode || state.activePlaylistId) {
       els.search.value = "";
@@ -547,15 +551,25 @@
       frame.src = frame.dataset.src;
     }
     els.settingsOverlay.hidden = false;
+    updateSettingsPresentation();
     restoreSettingsScroll();
-    els.settingsClose.focus();
+    if (desktopLayout.matches) els.settingsClose.focus();
     sendCloudStatus();
     sendOfflineStatus();
   }
-  function closeSettings() {
+  function updateSettingsPresentation() {
+    const inline = !desktopLayout.matches && !els.settingsOverlay.hidden;
+    document.body.classList.toggle("is-mobile-settings", inline);
+    els.trackList.inert = inline;
+    els.settingsOverlay.querySelector(".settings-dialog").setAttribute("aria-modal", String(!inline));
+    if (inline) els.search.blur();
+    updateConnection();
+  }
+  function closeSettings(restoreFocus = true) {
     saveSettingsScroll();
     els.settingsOverlay.hidden = true;
-    els.settingsButton.focus();
+    updateSettingsPresentation();
+    if (restoreFocus) (desktopLayout.matches ? els.settingsButton : els.viewButton).focus();
   }
   function id3FrameSize(bytes, offset, version) {
     if (version === 4) return ((bytes[offset] & 0x7f) << 21) | ((bytes[offset + 1] & 0x7f) << 14) | ((bytes[offset + 2] & 0x7f) << 7) | (bytes[offset + 3] & 0x7f);
@@ -1865,7 +1879,7 @@
       els.player.append(els.toast);
     } else {
       $(".search-row").append(search);
-      $(".action-row").prepend(els.settingsButton);
+      $(".desktop-settings").append(els.settingsButton);
       els.nowPlayingLink.append(els.nowAlbum);
       els.audio.after(els.toast);
     }
@@ -2870,7 +2884,7 @@
       const overflow = document.createElement("div"); overflow.className = "track-overflow";
       const more = document.createElement("button"); more.type = "button"; more.className = "icon-button track-more"; more.innerHTML = '<i data-lucide="ellipsis" aria-hidden="true"></i>';
       const menu = document.createElement("div"); menu.className = "track-overflow-menu"; menu.hidden = true;
-      const add = document.createElement("button"); add.type = "button"; add.textContent = "Add to playlist";
+      const add = document.createElement("button"); add.type = "button"; add.innerHTML = '<i data-lucide="list-music" aria-hidden="true"></i>Add to playlist';
       add.addEventListener("click", (event) => {
         event.stopPropagation();
         menu.hidden = true;
@@ -2878,7 +2892,7 @@
       });
       const album = document.createElement("button");
       album.type = "button";
-      album.textContent = "Show album in library";
+      album.innerHTML = '<i data-lucide="library" aria-hidden="true"></i>Show album in library';
       album.addEventListener("click", (event) => {
         event.stopPropagation();
         menu.hidden = true;
@@ -3452,8 +3466,14 @@
     }
   }
   els.search.addEventListener("input", updateSearchResults);
-  els.search.addEventListener("focus", syncSearchState);
-  els.search.addEventListener("blur", scheduleViewportSync);
+  els.search.addEventListener("focus", () => {
+    els.librarySticky.classList.add("is-search-focused");
+    syncSearchState();
+  });
+  els.search.addEventListener("blur", () => {
+    els.librarySticky.classList.remove("is-search-focused");
+    scheduleViewportSync();
+  });
   function handleSearchViewportResize() {
     scheduleViewportSync();
     if (els.search.value.trim()) scrollToSearchLetter();
@@ -3482,6 +3502,9 @@
   els.clearSearch.addEventListener("click", () => {
     els.search.value = "";
     updateSearchResults();
+  });
+  els.viewButton.addEventListener("pointerdown", event => {
+    if (!desktopLayout.matches && document.activeElement === els.search) event.preventDefault();
   });
   els.viewButton.addEventListener("click", () => {
     els.viewMenu.hidden = !els.viewMenu.hidden;
@@ -3659,6 +3682,11 @@
   els.newPlaylist.addEventListener("cancel", (event) => { if (newPlaylistBusy) event.preventDefault(); });
   els.settingsLink.addEventListener("click", (event) => { event.preventDefault(); openSettings(); });
   els.settingsButton.addEventListener("click", openSettings);
+  $("#mobile-settings-option").addEventListener("click", () => {
+    els.viewMenu.hidden = true;
+    els.viewButton.setAttribute("aria-expanded", "false");
+    openSettings();
+  });
   els.settingsClose.addEventListener("click", closeSettings);
   els.settingsOverlay.querySelector("[data-close-settings]").addEventListener("click", closeSettings);
   els.settingsOverlay.addEventListener("click", (event) => { if (event.target === els.settingsOverlay) closeSettings(); });
@@ -3932,6 +3960,7 @@
   desktopLayout.addEventListener("change", () => {
     closePlaylistToolbarMenus();
     arrangeDesktopControls();
+    updateSettingsPresentation();
     if (state.current && !state.loadingTrack) setPlayerMetadata(state.current);
     updateTitleMarquee();
     refreshCatalogView(false);

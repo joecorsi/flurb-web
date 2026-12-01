@@ -2272,3 +2272,77 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 1100px) and (pointer: fine), (min-width: 1100px) and (min-height: 700px) {
   .player { padding-inline: 150px; }
 }
+
+
+@media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
+  .library-sticky {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .library-sticky.is-search-focused {
+    grid-template-columns: minmax(0, 1fr) var(--top-row-height);
+  }
+  .library-sticky.is-search-focused .mode-select {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .library-sticky.is-search-focused #view-label { display: none; }
+  .mode-select { min-width: 0; }
+  #view-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .breadcrumb-row { grid-column: 1 / -1; }
+  .breadcrumb-row :is(.breadcrumbs, .breadcrumbs-path, .breadcrumb) {
+    height: calc(var(--top-row-height) / 2);
+    min-height: calc(var(--top-row-height) / 2);
+  }
+  .mode-menu {
+    inset-inline: auto 0;
+    width: min(225px, calc(100vw - 20px));
+    min-width: 0;
+  }
+  :is(.mode-menu, .track-overflow-menu) {
+    display: grid;
+    row-gap: 1px;
+    padding: 6px;
+    border: 1px solid #3c3c3e;
+    border-radius: 12px;
+    background: #1b1b1b;
+    box-shadow: 0 8px 24px #0007;
+  }
+  :is(.mode-menu, .track-overflow-menu)[hidden] { display: none; }
+  :is(.mode-menu, .track-overflow-menu) > button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    border-radius: 5px;
+    background: transparent;
+    color: #dcdcde;
+    font: 400 13px/1 var(--sans);
+  }
+  :is(.mode-menu, .track-overflow-menu) > button svg {
+    flex: 0 0 14px;
+    width: 14px;
+    height: 14px;
+  }
+  .mode-menu .view-option-check { flex-basis: 14px; }
+  .track-overflow-menu > button { padding-inline-end: 18px; }
+  .is-mobile-settings .track-list { visibility: hidden; }
+  .is-mobile-settings .breadcrumbs { visibility: hidden; }
+  .is-mobile-settings .settings-overlay {
+    z-index: 30;
+    inset: var(--library-sticky-height) 0 var(--player-height, 0px);
+    display: flex;
+    padding: 0;
+    background: #111213;
+  }
+  .is-mobile-settings :is(.settings-dialog-header, .settings-scrim) { display: none; }
+  .is-mobile-settings .settings-dialog {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
