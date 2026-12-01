@@ -82,8 +82,8 @@
     playlistPicker: $("#playlist-picker"), playlistPickerList: $("#playlist-picker-list"),
     playlistPickerMessage: $("#playlist-picker-message"), playlistPickerClose: $("#playlist-picker-close"),
     playlistPickerCreate: $("#playlist-picker-create"),
-    newPlaylist: $("#new-playlist"), newPlaylistForm: $("#new-playlist-form"),
-    newPlaylistName: $("#new-playlist-name"), newPlaylistCancel: $("#new-playlist-cancel"),
+    newPlaylist: $("#new-playlist"),
+    newPlaylistName: $("#new-playlist-input"), newPlaylistCancel: $("#new-playlist-cancel"),
     newPlaylistSubmit: $("#new-playlist-submit"), newPlaylistMessage: $("#new-playlist-message")
   };
   const state = {
@@ -2283,7 +2283,7 @@
 
   function openNewPlaylist(track = null) {
     newPlaylistTrack = track;
-    els.newPlaylistForm.reset();
+    els.newPlaylistName.value = "";
     els.newPlaylistMessage.textContent = "";
     els.newPlaylist.showModal();
     scheduleViewportSync();
@@ -3699,8 +3699,7 @@
     els.playlistPicker.close();
     openNewPlaylist(track);
   });
-  els.newPlaylistForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  async function submitNewPlaylist() {
     if (newPlaylistBusy) return;
     const name = els.newPlaylistName.value.trim();
     if (!name) {
@@ -3720,6 +3719,12 @@
       els.newPlaylistName.readOnly = false;
       els.newPlaylistSubmit.disabled = els.newPlaylistCancel.disabled = false;
     }
+  }
+  els.newPlaylistSubmit.addEventListener("click", submitNewPlaylist);
+  els.newPlaylistName.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    if (!event.repeat) submitNewPlaylist();
   });
   els.newPlaylistCancel.addEventListener("click", () => els.newPlaylist.close());
   els.newPlaylist.addEventListener("close", scheduleViewportSync);

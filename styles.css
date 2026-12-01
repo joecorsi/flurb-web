@@ -1533,7 +1533,7 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 
 .new-playlist .playlist-picker-header { min-height: 44px; }
-.new-playlist form { max-height: inherit; overflow-y: auto; }
+.new-playlist-body { max-height: inherit; overflow-y: auto; }
 .new-playlist-fields { display: grid; gap: 8px; padding: 10px; }
 .new-playlist-fields label { color: #bcbcbc; font-size: .8rem; }
 .new-playlist-fields input {
@@ -1559,7 +1559,7 @@ html { -webkit-tap-highlight-color: transparent; }
   font: 600 .875rem var(--sans);
   cursor: default;
 }
-.new-playlist-actions button[type="submit"] { color: #fff; background: var(--lime); }
+#new-playlist-submit { color: #fff; background: var(--lime); }
 
 .turso-sync-details { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 
@@ -2288,12 +2288,12 @@ html { -webkit-tap-highlight-color: transparent; }
 
 
 @media (max-width: 699px), (orientation: landscape) and (pointer: coarse) and (max-height: 699px) {
-  #new-playlist-name[type="search"] {
+  #new-playlist-input[type="search"] {
     appearance: none;
     -webkit-appearance: none;
   }
-  #new-playlist-name::-webkit-search-decoration,
-  #new-playlist-name::-webkit-search-cancel-button { display: none; }
+  #new-playlist-input::-webkit-search-decoration,
+  #new-playlist-input::-webkit-search-cancel-button { display: none; }
   .new-playlist {
     position: fixed;
     inset: var(--visual-viewport-top, 0px) 0 var(--visual-viewport-bottom, 0px);
