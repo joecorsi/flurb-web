@@ -2518,8 +2518,8 @@ html { -webkit-tap-highlight-color: transparent; }
     min-height: calc(var(--top-row-height) / 2 + 7px);
   }
   .mode-menu {
-    inset-inline: auto 0;
-    width: min(225px, calc(100vw - 20px));
+    inset-inline: 0;
+    width: auto;
     min-width: 0;
   }
   .playlist-open { padding: 0; border: 0; background: none; text-align: left; }
