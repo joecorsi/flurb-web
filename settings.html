@@ -7,7 +7,7 @@
   <title>flurb</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=compact-settings-1">
+  <link rel="stylesheet" href="./styles.css?v=compact-settings-2">
   <script src="./turso-sync.js?v=sync-redraw-1" defer></script>
   <script src="./offline-audio.js?v=4" defer></script>
   <script src="./settings.js?v=compact-settings-1" defer></script>
@@ -56,7 +56,7 @@
           <label class="settings-field">Database token<input id="turso-token" type="password" placeholder="Database-scoped token" autocomplete="off" required></label>
         </form>
         <p id="turso-status" class="settings-status" role="status" aria-live="polite"></p>
-        <dl class="settings-account turso-sync-details" id="turso-sync-details" hidden>
+        <dl class="settings-account" id="turso-sync-details" hidden>
           <div><dt>Sync status</dt><dd id="turso-sync-phase">Connecting…</dd></div>
           <div><dt>Last synced</dt><dd id="turso-last-sync">Not yet</dd></div>
           <div><dt>Queued edits</dt><dd id="turso-queued-edits">—</dd></div>
@@ -96,7 +96,7 @@
         </button>
       </h1>
       <div id="build-settings" hidden>
-        <dl class="settings-account turso-sync-details">
+        <dl class="settings-account">
           <div><dt>Commit</dt><dd><a class="settings-reconnect" id="build-commit" hidden></a><span id="build-unavailable">Unavailable</span></dd></div>
           <div><dt>Built</dt><dd id="build-date">—</dd></div>
           <div id="build-message-row" hidden><dt>Message</dt><dd class="build-message" id="build-message"></dd></div>

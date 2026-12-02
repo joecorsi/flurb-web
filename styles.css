@@ -1629,12 +1629,15 @@ html { -webkit-tap-highlight-color: transparent; }
 }
 #new-playlist-submit { color: #fff; background: var(--lime); }
 
-.turso-sync-details { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
-:is(#dropbox-settings, #turso-settings) .settings-account {
+:is(#dropbox-settings, #turso-settings, #build-settings) .settings-account {
   gap: 0;
   margin: 10px 0 0;
   padding: 0;
   border: 0;
+}
+#turso-settings #turso-sync-details {
+  padding-top: 8px;
+  border-top: 1px solid #343638;
 }
 
 .player-track-actions { grid-area: favorite; display: flex; align-items: center; gap: 4px; }
