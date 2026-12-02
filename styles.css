@@ -667,6 +667,31 @@ html, body, .app-shell, main, .library { width: 100%; max-width: none; }
 .settings-back { display: inline-block; margin: .4rem 0 1.3rem; color: #bcbcbc; text-decoration: none; font-size: .9rem; }
 .settings-panel { padding: 1.1rem; border: 1px solid #343434; border-radius: 5px; background: #202124; }
 .settings-panel + .settings-panel { margin-top: 10px; }
+.settings-connection-heading { margin: 0; }
+.settings-connection-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.settings-connection-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #a0a0a2;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.settings-connection-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.settings-connection-action { display: flex; justify-content: end; margin-top: 10px; }
 .settings-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .settings-panel h1 { margin: 0; font: 600 1.35rem var(--sans); letter-spacing: -.03em; }
 .settings-connect { min-height: 44px; padding: .45rem .85rem; border: 0; border-radius: 4px; color: #fff; background: #0876f9; font: 600 .875rem var(--sans); cursor: default; }
@@ -1593,9 +1618,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .turso-sync-details { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
 
 .player-track-actions { grid-area: favorite; display: flex; align-items: center; gap: 4px; }
-.track-saved { flex: none; display: inline-grid; place-items: center; width: 1.1rem; color: #89898c; }
-.track-saved[hidden] { display: none; }
-.track-saved svg { width: 100%; height: auto; }
+:is(.track-saved, .playlist-download) { flex: none; display: inline-grid; place-items: center; width: 1.1rem; color: #89898c; }
+:is(.track-saved, .playlist-download)[hidden] { display: none; }
+:is(.track-saved, .playlist-download) svg { width: 100%; height: auto; }
 /* Keep the tap target generous while showing a compact switch. */
 .settings-switch {
   display: grid;
@@ -1965,6 +1990,7 @@ html { -webkit-tap-highlight-color: transparent; }
     color: #171717;
   }
   .desktop-playlists button .desktop-ordered-playlist svg { width: 13px; height: 13px; }
+  .desktop-playlists .playlist-download { margin-inline-start: auto; }
   .desktop-playlists button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .app-shell > main { grid-area: library; min-width: 0; min-height: 0; overflow: hidden; }
@@ -2377,6 +2403,13 @@ html { -webkit-tap-highlight-color: transparent; }
   body.is-artwork-viewing .player {
     bottom: calc(var(--mobile-player-lift) + var(--fullscreen-artwork-gap));
   }
+  body.is-artwork-viewing .player .transport :is(#previous-button, #next-button) {
+    color: #fff !important;
+  }
+  body.is-artwork-viewing .player .transport :is(#previous-button, #next-button) svg {
+    width: 26.4px;
+    height: 26.4px;
+  }
   body:not(.is-artwork-viewing) .player {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "track transport";
@@ -2532,6 +2565,7 @@ html { -webkit-tap-highlight-color: transparent; }
     padding: 0;
     background: #111213;
   }
+  .is-mobile-settings.is-artwork-viewing .settings-overlay { visibility: hidden; }
   .is-mobile-settings :is(.settings-dialog-header, .settings-scrim) { display: none; }
   .is-mobile-settings .settings-dialog {
     width: 100%;

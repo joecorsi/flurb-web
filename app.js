@@ -1180,6 +1180,7 @@
   }
   function offlineLibraryKey() { return JSON.stringify([state.cloud?.origin, state.cloud?.id]); }
   function configureOfflineAudio(categories = FlurbOfflineAudio.enabledCategories()) {
+    updatePlaylistDownloadIcons(categories.includes("playlists"));
     const enabled = categories.length > 0;
     const connected = Boolean(state.cloud && state.token && state.libraryFolder);
     const waiting = enabled && connected && !state.cloudSnapshot;
@@ -1917,6 +1918,7 @@
           ? '<span class="desktop-ordered-playlist" aria-label="Saved playlist order"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><path d="m2 4 1-1v4M2 7h2M2 10c0-1 2-1 2 0s-2 2-2 3h2M7 4h7M7 8h7M7 12h7"/></svg></span><span></span>'
           : '<i data-lucide="list-music" aria-hidden="true"></i><span></span>';
         button.lastElementChild.textContent = playlist.name;
+        button.append(makePlaylistDownloadIcon(playlist));
         button.addEventListener("click", () => {
           if (state.viewMode !== "playlists") setViewMode("playlists");
           selectPlaylistView(playlist.id);
@@ -2385,6 +2387,26 @@
     configureOfflineAudio();
   }
 
+  function makePlaylistDownloadIcon(playlist) {
+    const icon = document.createElement("span");
+    icon.className = "playlist-download";
+    icon.dataset.downloadPlaylist = playlist.id;
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", "Enabled for offline downloads");
+    icon.title = "Enabled for offline downloads";
+    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>';
+    icon.hidden = !FlurbOfflineAudio.enabledCategories().includes("playlists") || isPlaylistExcluded(playlist);
+    return icon;
+  }
+
+  function updatePlaylistDownloadIcons(enabled) {
+    const excluded = FlurbOfflineAudio.exclusions(offlineLibraryKey());
+    for (const icon of document.querySelectorAll("[data-download-playlist]")) {
+      icon.hidden = !enabled || excluded.has(icon.dataset.downloadPlaylist);
+    }
+  }
+
+  function playlistExclusionIcon(playlist) { return isPlaylistExcluded(playlist) ? "plus" : "minus"; }
   function playlistExclusionLabel(playlist) {
     return isPlaylistExcluded(playlist) ? "Allow downloads" : "Skip downloads";
   }
@@ -2403,9 +2425,18 @@
     for (const [icon, labelText, action] of items) {
       const item = document.createElement("button");
       item.type = "button";
-      item.innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i><span></span>`;
-      const text = item.lastElementChild;
-      const updateLabel = () => { text.textContent = typeof labelText === "function" ? labelText() : labelText; };
+      const text = document.createElement("span");
+      item.append(text);
+      const updateLabel = () => {
+        const iconName = typeof icon === "function" ? icon() : icon;
+        if (item.dataset.actionIcon !== iconName) {
+          item.dataset.actionIcon = iconName;
+          item.replaceChildren(text);
+          text.insertAdjacentHTML("beforebegin", `<i data-lucide="${iconName}" aria-hidden="true"></i>`);
+          renderLucideIcons(item);
+        }
+        text.textContent = typeof labelText === "function" ? labelText() : labelText;
+      };
       updateLabel();
       more.addEventListener("click", updateLabel);
       item.addEventListener("click", event => {
@@ -2443,11 +2474,11 @@
     open.append(title, meta);
     open.addEventListener("click", () => selectPlaylistView(playlist.id));
     const actions = makeMobileActions(`More actions for ${playlist.name}`, [
-      ["minus", () => playlistExclusionLabel(playlist), () => togglePlaylistExclusion(playlist)],
+      [() => playlistExclusionIcon(playlist), () => playlistExclusionLabel(playlist), () => togglePlaylistExclusion(playlist)],
       ["pencil", "Rename", () => openNewPlaylist(null, playlist)],
       ["trash-2", "Delete", () => confirmPlaylistDeletion(playlist)]
     ]);
-    row.append(open, actions);
+    row.append(open, makePlaylistDownloadIcon(playlist), actions);
     renderLucideIcons(actions);
     return row;
   }
@@ -2796,7 +2827,12 @@
   function openDesktopPlaylistMenu(event, playlist) {
     closeDesktopTrackMenu();
     desktopPlaylistTarget = playlist;
-    $("#desktop-offline-playlist span").textContent = playlistExclusionLabel(playlist);
+    const downloadAction = $("#desktop-offline-playlist");
+    const downloadLabel = downloadAction.lastElementChild;
+    downloadAction.replaceChildren(downloadLabel);
+    downloadLabel.textContent = playlistExclusionLabel(playlist);
+    downloadLabel.insertAdjacentHTML("beforebegin", `<i data-lucide="${playlistExclusionIcon(playlist)}" aria-hidden="true"></i>`);
+    renderLucideIcons(downloadAction);
     const order = desktopPlaylistOrder(playlist);
     for (const option of desktopPlaylistMenu.querySelectorAll(".desktop-order-option")) option.hidden = order === null;
     desktopPlaylistOrderButton.setAttribute("aria-pressed", String(order === true));

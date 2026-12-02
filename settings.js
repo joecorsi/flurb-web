@@ -29,7 +29,24 @@
     refreshToken = signedOut ? "" : localStorage.getItem("flurb.dropbox.refreshToken") || "";
     tokenExpiresAt = Number(localStorage.getItem("flurb.dropbox.tokenExpiresAt") || 0);
   }
+  const connectionToggles = [...document.querySelectorAll(".settings-connection-toggle")];
+  let bothConnected = false;
+  function setConnectionExpanded(toggle, expanded) {
+    toggle.setAttribute("aria-expanded", String(expanded));
+    document.getElementById(toggle.getAttribute("aria-controls")).hidden = !expanded;
+  }
+  for (const toggle of connectionToggles) {
+    toggle.addEventListener("click", () => setConnectionExpanded(toggle, toggle.getAttribute("aria-expanded") === "false"));
+  }
+  function updateConnectionCards() {
+    const connected = Boolean(token && cloud.readConfig());
+    if (connected === bothConnected) return;
+    bothConnected = connected;
+    for (const toggle of connectionToggles) setConnectionExpanded(toggle, !connected);
+  }
+
   function updateDropboxPanel() {
+    updateConnectionCards();
     els.connect.textContent = token ? "Sign out" : "Connect Dropbox";
     els.connect.classList.toggle("is-connected", Boolean(token));
     els.library.hidden = !token;
@@ -412,6 +429,7 @@
   notifyPlayer("flurb-offline-audio-request");
 
   function updateTursoForm() {
+    updateConnectionCards();
     const config = cloud.readConfig();
     tursoUrl.value = config?.origin || "";
     tursoDisconnect.hidden = !config;
