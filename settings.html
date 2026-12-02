@@ -7,10 +7,10 @@
   <title>flurb</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=connection-cards-3">
+  <link rel="stylesheet" href="./styles.css?v=turso-summary-1">
   <script src="./turso-sync.js?v=sync-redraw-1" defer></script>
   <script src="./offline-audio.js?v=4" defer></script>
-  <script src="./settings.js?v=connection-cards-1" defer></script>
+  <script src="./settings.js?v=turso-summary-1" defer></script>
 </head>
 <body class="settings-page">
   <main class="settings-shell">
@@ -45,7 +45,8 @@
     <section class="settings-panel" aria-labelledby="turso-heading">
       <h1 class="settings-connection-heading" id="turso-heading">
         <button class="settings-connection-toggle" type="button" aria-expanded="true" aria-controls="turso-settings">
-          Turso
+          <span>Turso</span>
+          <span class="settings-connection-summary" id="turso-sync-summary"></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
         </button>
       </h1>
@@ -61,7 +62,7 @@
           <div><dt>Queued edits</dt><dd id="turso-queued-edits">—</dd></div>
         </dl>
         <div class="settings-connection-action">
-          <button class="settings-reconnect" id="turso-disconnect" type="button" hidden>Disconnect Turso</button>
+          <button class="settings-connect settings-destructive" id="turso-disconnect" type="button" hidden>Disconnect Turso</button>
           <button class="settings-connect" id="turso-connect" type="submit" form="turso-form">Connect Turso</button>
         </div>
       </div>

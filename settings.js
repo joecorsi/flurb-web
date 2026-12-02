@@ -282,6 +282,8 @@
   const tursoStatus = document.querySelector("#turso-status");
   const tursoSyncDetails = document.querySelector("#turso-sync-details");
   const tursoSyncPhase = document.querySelector("#turso-sync-phase");
+  const tursoSyncSummary = document.querySelector("#turso-sync-summary");
+  const tursoSummaryDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const tursoLastSync = document.querySelector("#turso-last-sync");
   const tursoQueuedEdits = document.querySelector("#turso-queued-edits");
   const tursoPhaseLabels = {
@@ -290,8 +292,12 @@
   };
   let tursoDetailsRequest = 0;
   function renderTursoDetails({ phase, lastSyncAt, queued }) {
-    tursoSyncPhase.textContent = tursoPhaseLabels[phase] || "Connected";
-    tursoLastSync.textContent = Number.isFinite(lastSyncAt) ? formatLoginDate(lastSyncAt) : "Not yet";
+    const label = tursoPhaseLabels[phase] || "Connected";
+    const hasSynced = Number.isFinite(lastSyncAt);
+    tursoSyncPhase.textContent = label;
+    tursoLastSync.textContent = hasSynced ? formatLoginDate(lastSyncAt) : "Not yet";
+    tursoSyncSummary.textContent = `${label} · ${hasSynced ? tursoSummaryDate.format(lastSyncAt) : "Never synced"}`;
+    tursoSyncSummary.title = `${label} · Last synced ${tursoLastSync.textContent}`;
     tursoQueuedEdits.textContent = Number.isInteger(queued) ? String(queued) : "—";
   }
   async function loadTursoDetails(config) {
