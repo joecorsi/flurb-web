@@ -29,20 +29,28 @@
     refreshToken = signedOut ? "" : localStorage.getItem("flurb.dropbox.refreshToken") || "";
     tokenExpiresAt = Number(localStorage.getItem("flurb.dropbox.tokenExpiresAt") || 0);
   }
-  const connectionToggles = [...document.querySelectorAll(".settings-connection-toggle")];
-  let bothConnected = false;
-  function setConnectionExpanded(toggle, expanded) {
+  const panelToggles = [...document.querySelectorAll(".settings-connection-toggle")];
+  const panelPreference = toggle => `flurb.settings.expanded:${toggle.getAttribute("aria-controls")}`;
+  const connectionToggles = panelToggles.filter(toggle =>
+    ["dropbox-settings", "turso-settings"].includes(toggle.getAttribute("aria-controls")));
+  function setPanelExpanded(toggle, expanded) {
     toggle.setAttribute("aria-expanded", String(expanded));
     document.getElementById(toggle.getAttribute("aria-controls")).hidden = !expanded;
   }
-  for (const toggle of connectionToggles) {
-    toggle.addEventListener("click", () => setConnectionExpanded(toggle, toggle.getAttribute("aria-expanded") === "false"));
+  for (const toggle of panelToggles) {
+    const saved = localStorage.getItem(panelPreference(toggle));
+    if (saved !== null) setPanelExpanded(toggle, saved === "true");
+    toggle.addEventListener("click", () => {
+      const expanded = toggle.getAttribute("aria-expanded") === "false";
+      setPanelExpanded(toggle, expanded);
+      localStorage.setItem(panelPreference(toggle), String(expanded));
+    });
   }
   function updateConnectionCards() {
     const connected = Boolean(token && cloud.readConfig());
-    if (connected === bothConnected) return;
-    bothConnected = connected;
-    for (const toggle of connectionToggles) setConnectionExpanded(toggle, !connected);
+    for (const toggle of connectionToggles) {
+      if (localStorage.getItem(panelPreference(toggle)) === null) setPanelExpanded(toggle, !connected);
+    }
   }
 
   function updateDropboxPanel() {
