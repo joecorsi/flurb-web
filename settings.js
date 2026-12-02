@@ -447,7 +447,7 @@
     const config = cloud.readConfig();
     tursoUrl.value = config?.origin || "";
     tursoDisconnect.hidden = !config;
-    tursoConnect.textContent = config ? "Reconnect Turso" : "Connect Turso";
+    tursoConnect.textContent = config ? "Reconnect" : "Connect Turso";
     tursoConnect.classList.toggle("is-connected", Boolean(config));
     loadTursoDetails(config);
   }
