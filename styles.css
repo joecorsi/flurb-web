@@ -1508,7 +1508,8 @@ img { -webkit-user-drag: none; }
   font: 400 14px var(--sans);
   cursor: default;
 }
-.desktop-playlist-dialog footer button[type="submit"] { background: var(--lime); }
+.desktop-playlist-dialog footer button[type="submit"]:not([value]) { background: var(--lime); }
+#turso-disconnect-dialog .settings-destructive { border: 1px solid currentColor; color: #ff6570; background: transparent; }
 .desktop-playlist-dialog footer button:is(:hover, :focus-visible):not(:disabled) { filter: brightness(1.2); }
 .playlist-picker::backdrop { background: #000a; }
 .playlist-picker-body {

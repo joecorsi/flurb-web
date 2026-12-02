@@ -127,6 +127,7 @@
     recentAlbumCache: null,
     recentAlbumWindow: null,
     current: null,
+    restoredTrack: false,
     viewerTrack: null,
     loadingTrack: false,
     shuffle: false,
@@ -281,7 +282,7 @@
     return `${state.libraryFolder.path_lower}/${track.path}`.normalize("NFC");
   }
   function updateMediaMetadata(track) {
-    if (!track || !navigator.mediaSession || !window.MediaMetadata) return;
+    if (!track || state.restoredTrack || !navigator.mediaSession || !window.MediaMetadata) return;
     const metadata = {
       title: trackTitle(track),
       artist: playerArtist(track),
@@ -563,6 +564,7 @@
     }
   }
   function openSettings() {
+    if (!els.artworkViewer.hidden) closeArtworkViewer();
     const frame = $("#settings-frame");
     if (!frame.hasAttribute("src")) {
       frame.addEventListener("load", restoreSettingsScroll, { once: true });
@@ -1396,7 +1398,7 @@
       if (state.loadingTrack) updatePlayerTitle(state.current);
       else setPlayerMetadata(state.current);
       updatePlayerArtwork(state.current);
-    }
+    } else if (!state.current) restoreLastTrack();
     configureOfflineAudio();
     prepareNextTrack();
     refreshCatalogView(false);
@@ -1550,6 +1552,16 @@
       return;
     }
     saveViewScroll();
+    if (state.restoredTrack) {
+      state.restoredTrack = false;
+      state.current = null;
+      closeArtworkViewer();
+      els.nowTitle.textContent = "Nothing playing yet";
+      els.nowAlbum.textContent = "";
+      updatePlayerArtwork(null);
+      updateFavoriteButton();
+      updateTransport();
+    }
     state.cloud = config;
     cloudFailureCount = 0;
     nextCloudPoll = 0;
@@ -3284,10 +3296,24 @@
           !state.loadingTrack && !navigator.connection?.saveData) playbackLink(track).pending.catch(() => {});
     }, 100);
   });
+  function lastTrackKey() {
+    return `flurb.lastTrack:${offlineLibraryKey()}`;
+  }
+  function restoreLastTrack() {
+    const track = state.catalog.get(localStorage.getItem(lastTrackKey()));
+    if (!track) return;
+    state.current = track;
+    state.restoredTrack = true;
+    setPlayerMetadata(track);
+    updatePlayerArtwork(track);
+    queueTrackArtwork(track, true);
+    updateFavoriteButton();
+    updateTransport();
+  }
   function playTrack(track) {
     startPlayback({ selected: track.id });
   }
-  function startPlayback({ selected = null } = {}) {
+  function startPlayback({ selected = null, restore = false } = {}) {
     if (!state.token || !state.libraryFolder) return openSettings();
     if (selected && !navigator.onLine && !isSavedOffline(state.catalog.get(selected))) {
       return toast("This track hasn’t been saved for offline playback");
@@ -3307,6 +3333,7 @@
         if (navigator.onLine || isSavedOffline(track)) tracks.push(track.id);
       }
     }
+    if (restore && selected && !tracks.includes(selected)) tracks = [selected];
     if (!tracks.length) return toast(navigator.onLine ? "No playable tracks in this view" : "No saved tracks in this view");
     const queue = FlurbPlayback.create(tracks, { start: selected, shuffle: state.shuffle });
     queue.context = playbackContext();
@@ -3378,6 +3405,7 @@
     const requestId = ++state.playRequest;
     cancelAudioStart?.();
     state.loadingTrack = true;
+    state.restoredTrack = false;
     state.current = track;
     state.bufferingAudio = true;
     state.playbackPosition = position;
@@ -3436,6 +3464,7 @@
   }
   async function resumePlayback() {
     if (state.loadingTrack || cancelAudioStart) return;
+    if (state.restoredTrack) return startPlayback({ selected: state.current?.id, restore: true });
     if (!state.playback || state.playback.finished) return startPlayback();
     const { audio } = els;
     if (state.audioTrackId !== state.current?.id) return playQueuedTrack();
@@ -3515,13 +3544,14 @@
     els.play.disabled = (!hasTrack && !state.catalog.size) || state.loadingTrack;
     els.nowPlayingLink.disabled = !hasTrack;
     els.playerArtworkButton.disabled = !state.current || (desktopLayout.matches && !state.artworkLinks.has(state.current.id));
-    els.nowPlayingLink.setAttribute("aria-label", hasTrack ? `Open folder containing ${trackTitle(state.current)}` : "Nothing playing");
-    els.previous.disabled = !hasTrack;
-    els.next.disabled = !hasTrack;
+    if (hasTrack) updateNowPlayingLabel();
+    else els.nowPlayingLink.setAttribute("aria-label", "Nothing playing");
+    els.previous.disabled = !hasTrack || state.restoredTrack;
+    els.next.disabled = !hasTrack || state.restoredTrack;
     els.progress.disabled = !hasTrack || !Number.isFinite(els.audio.duration);
     els.play.classList.toggle("playing", !els.audio.paused);
     els.play.setAttribute("aria-label", els.audio.paused ? "Play" : "Pause");
-    if (navigator.mediaSession) navigator.mediaSession.playbackState = !hasTrack ? "none" : els.audio.paused ? "paused" : "playing";
+    if (navigator.mediaSession) navigator.mediaSession.playbackState = !hasTrack || state.restoredTrack ? "none" : els.audio.paused ? "paused" : "playing";
   }
   function updateFavoriteButton() {
     updatePlayerSavedIcon();
@@ -3966,6 +3996,7 @@
     if (!state.token && state.current) {
       state.playRequest += 1;
       state.current = null;
+      state.restoredTrack = false;
       state.playback = null;
       state.audioTrackId = null;
       state.loadingTrack = false;
@@ -4043,7 +4074,7 @@
   setInterval(checkVisibleArtwork, ARTWORK_REVISION_INTERVAL);
   els.play.addEventListener("click", () => {
     if (!els.audio.paused) pausePlayback();
-    else if (state.playback?.context === playbackContext() && !state.playback.finished) resumePlayback();
+    else if (state.restoredTrack || (state.playback?.context === playbackContext() && !state.playback.finished)) resumePlayback();
     else startPlayback();
   });
   els.previous.addEventListener("click", playPrevious);
@@ -4070,6 +4101,9 @@
   els.audio.addEventListener("loadedmetadata", renderProgress);
   els.audio.addEventListener("play", updateTransport);
   els.audio.addEventListener("playing", () => {
+    if (state.cloud && state.current?.id === state.audioTrackId && state.catalog.has(state.audioTrackId)) {
+      localStorage.setItem(lastTrackKey(), state.audioTrackId);
+    }
     state.bufferingAudio = false;
     prepareNextTrack();
     renderProgress();

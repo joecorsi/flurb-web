@@ -467,7 +467,13 @@
       tursoConnect.disabled = tursoDisconnect.disabled = false;
     }
   });
-  tursoDisconnect.addEventListener("click", async () => {
+  const disconnectDialog = document.querySelector("#turso-disconnect-dialog");
+  tursoDisconnect.addEventListener("click", () => {
+    disconnectDialog.returnValue = "";
+    disconnectDialog.showModal();
+  });
+  disconnectDialog.addEventListener("close", async () => {
+    if (disconnectDialog.returnValue !== "disconnect") return;
     tursoConnect.disabled = tursoDisconnect.disabled = true;
     try {
       await cloud.disconnect();
