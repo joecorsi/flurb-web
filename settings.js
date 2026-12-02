@@ -338,8 +338,8 @@
   }
   loadBuildInfo();
 
-  const offlinePreference = window.FlurbOfflineAudio.preference;
-  const offlineToggle = document.querySelector("#offline-audio-toggle");
+  const offlineCategories = document.querySelectorAll("[data-offline-category]");
+  const offlinePreferences = FlurbOfflineAudio.preferences;
   const offlineProgress = document.querySelector("#offline-audio-progress");
   const offlineCount = document.querySelector("#offline-audio-count");
   const offlineBar = document.querySelector("#offline-audio-bar");
@@ -357,34 +357,34 @@
     offlineSize.textContent = `${offlineSizeNumber.format(value)} ${units[unit]}`;
   }
   function renderOfflineAudio({ phase, saved, total, title, bytes } = {}) {
-    const enabled = localStorage.getItem(offlinePreference) === "on";
-    offlineToggle.setAttribute("aria-checked", String(enabled));
+    const enabled = FlurbOfflineAudio.enabledCategories();
+    for (const toggle of offlineCategories) toggle.setAttribute("aria-checked", String(enabled.includes(toggle.dataset.offlineCategory)));
     if (Number.isFinite(bytes)) renderOfflineSize(bytes);
-    offlineProgress.hidden = !enabled || !(total > 0);
+    offlineProgress.hidden = !enabled.length || !(total > 0);
     offlineBar.max = total || 1;
     offlineBar.value = saved || 0;
     offlineCount.textContent = `${saved || 0} of ${total || 0} tracks saved`;
     const messages = {
-      waiting: "Loading Recently Added…",
+      waiting: "Loading offline tracks…",
       connect: "Connect Turso and select a Dropbox music folder to download tracks.",
       downloading: `Downloading ${title || "track"}…`,
-      ready: total ? "Available offline on this device." : "No tracks in Recently Added.",
+      ready: total ? "Available offline on this device." : "No tracks in the selected collections.",
       offline: "Waiting for an internet connection.",
       retry: "Some downloads failed. Flurb will retry.",
       storage: "Device storage is full. Tracks already saved are available offline.",
       error: "Flurb couldn’t access this device’s offline storage.",
       "clear-error": "Flurb couldn’t remove the downloaded files."
     };
-    offlineStatus.textContent = enabled ? messages[phase] || (window.parent === window ? "Open the player to download tracks." : "Checking downloads…")
+    offlineStatus.textContent = enabled.length ? messages[phase] || (window.parent === window ? "Open the player to download tracks." : "Checking downloads…")
       : phase === "clear-error" ? messages[phase] : "";
-    offlineStatus.classList.toggle("is-error", phase === "clear-error" || enabled && (phase === "storage" || phase === "error"));
+    offlineStatus.classList.toggle("is-error", phase === "clear-error" || enabled.length > 0 && (phase === "storage" || phase === "error"));
   }
-  offlineToggle.addEventListener("click", () => {
-    const enabled = localStorage.getItem(offlinePreference) !== "on";
-    localStorage.setItem(offlinePreference, enabled ? "on" : "off");
+  for (const toggle of offlineCategories) toggle.addEventListener("click", () => {
+    const key = offlinePreferences[toggle.dataset.offlineCategory];
+    localStorage.setItem(key, localStorage.getItem(key) === "on" ? "off" : "on");
     renderOfflineAudio();
-    if (!enabled && window.parent === window) {
-      window.FlurbOfflineAudio.clear().then(() => renderOfflineSize(0), () => renderOfflineAudio({ phase: "clear-error" }));
+    if (window.parent === window && !FlurbOfflineAudio.enabledCategories().length) {
+      FlurbOfflineAudio.clear().then(() => renderOfflineSize(0), () => renderOfflineAudio({ phase: "clear-error" }));
     }
     notifyPlayer("flurb-offline-audio-changed");
   });
@@ -394,7 +394,7 @@
     }
   });
   window.addEventListener("storage", (event) => {
-    if (event.key !== offlinePreference) return;
+    if (!Object.values(offlinePreferences).includes(event.key)) return;
     renderOfflineAudio();
     notifyPlayer("flurb-offline-audio-request");
   });

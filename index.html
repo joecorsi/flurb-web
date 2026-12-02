@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://content.dropboxapi.com" crossorigin>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=saved-icon-size-1">
+  <link rel="stylesheet" href="./styles.css?v=offline-categories-1">
   <script src="./turso-sync.js?v=sync-redraw-1" defer></script>
   <script src="./artwork-cache.js?v=2" defer></script>
   <script src="./playback-queue.js?v=2" defer></script>
-  <script src="./offline-audio.js?v=2" defer></script>
-  <script src="./app.js?v=saved-icon-size-1" defer></script>
+  <script src="./offline-audio.js?v=3" defer></script>
+  <script src="./app.js?v=offline-categories-1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -105,7 +105,7 @@
 
     <footer class="player" id="player" aria-label="Audio player">
       <div class="offline-player-progress" id="offline-player-progress" hidden>
-        <progress id="offline-player-bar" value="0" max="1" aria-label="Recently Added offline download progress"></progress>
+        <progress id="offline-player-bar" value="0" max="1" aria-label="Offline download progress"></progress>
       </div>
       <div class="player-track">
         <button class="player-artwork-button" id="player-artwork-button" type="button" aria-label="View current track artwork" disabled>
@@ -145,7 +145,7 @@
       <button class="settings-scrim" type="button" aria-label="Close settings" data-close-settings></button>
       <section class="settings-dialog" role="dialog" aria-modal="true" aria-label="Flurb settings">
         <header class="settings-dialog-header"><strong>Settings</strong><button class="icon-button settings-close" id="settings-close" type="button" aria-label="Close settings"><i data-lucide="x" aria-hidden="true"></i></button></header>
-        <iframe class="settings-frame" id="settings-frame" data-src="./settings.html?embedded=1&v=saved-icon-size-1" title="Flurb settings"></iframe>
+        <iframe class="settings-frame" id="settings-frame" data-src="./settings.html?embedded=1&v=offline-categories-1" title="Flurb settings"></iframe>
       </section>
     </div>
     <dialog class="playlist-picker" id="playlist-picker" aria-labelledby="playlist-picker-title">
@@ -194,6 +194,8 @@
       <button type="button" id="desktop-edit-playlist"><i data-lucide="pencil" aria-hidden="true"></i>Edit Playlist…</button>
       <hr class="desktop-order-option" aria-hidden="true">
       <button type="button" class="desktop-order-option" id="desktop-playlist-order" aria-pressed="false"><i data-lucide="list-ordered" aria-hidden="true"></i><i data-lucide="check" aria-hidden="true"></i>Playlist Order</button>
+      <hr aria-hidden="true">
+      <button type="button" id="desktop-offline-playlist"><i data-lucide="minus" aria-hidden="true"></i><span>Exclude from offline playback</span></button>
       <hr aria-hidden="true">
       <button type="button" id="desktop-delete-playlist"><i data-lucide="trash-2" aria-hidden="true"></i>Delete Playlist</button>
     </div>

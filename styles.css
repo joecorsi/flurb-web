@@ -1442,6 +1442,34 @@ img { -webkit-user-drag: none; }
   color: #eee;
   background: #202124;
 }
+.desktop-playlist-dialog {
+  width: min(430px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid #3c3c3e;
+  border-radius: 12px;
+  background: #1b1b1b;
+  color: #dcdcde;
+  box-shadow: 0 8px 24px #0007;
+  font: 400 13px/1.4 var(--sans);
+}
+.desktop-playlist-dialog::backdrop { background: #0009; }
+.desktop-playlist-dialog h2 { margin: 0 0 16px; color: #fff; font-size: 16px; }
+.desktop-playlist-dialog p { margin: 0; }
+.desktop-playlist-dialog p:empty { display: none; }
+.desktop-playlist-dialog footer { display: flex; justify-content: end; gap: 10px; margin-top: 24px; }
+.desktop-playlist-dialog footer button {
+  min-width: 89px;
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #2e2e2e;
+  color: #fff;
+  font: 400 14px var(--sans);
+  cursor: default;
+}
+.desktop-playlist-dialog footer button[type="submit"] { background: var(--lime); }
+.desktop-playlist-dialog footer button:is(:hover, :focus-visible):not(:disabled) { filter: brightness(1.2); }
 .playlist-picker::backdrop { background: #000a; }
 .playlist-picker-body {
   display: grid;
@@ -1620,9 +1648,17 @@ html { -webkit-tap-highlight-color: transparent; }
 .offline-player-progress progress::-webkit-progress-bar { background: #41354b; }
 .offline-player-progress progress::-webkit-progress-value { background: var(--lime); }
 .offline-player-progress progress::-moz-progress-bar { background: var(--lime); }
+.settings-offline-options { margin-top: 10px; }
+.settings-offline-options > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #343434;
+  font-size: .85rem;
+}
 .settings-offline-size { display: flex; justify-content: space-between; gap: 10px; margin: .75rem 0 0; color: #bcbcbc; font-size: .82rem; }
 .settings-offline-size span { color: #eee; font-variant-numeric: tabular-nums; }
-.settings-offline-description { margin: .75rem 0 0; color: #bcbcbc; font-size: .82rem; }
 .settings-offline-progress {
   display: grid;
   gap: .45rem;
@@ -1806,20 +1842,6 @@ html { -webkit-tap-highlight-color: transparent; }
   #desktop-playlist-order[aria-pressed="false"] .lucide-check { display: none; }
   #desktop-playlist-order .lucide-check { color: var(--lime); }
   #desktop-playlist-order[aria-pressed="true"]:is(:hover, :focus-visible) { background: #2e2e2e; }
-  .desktop-playlist-dialog {
-    width: min(430px, calc(100vw - 32px));
-    padding: 24px;
-    border: 1px solid #3c3c3e;
-    border-radius: 12px;
-    background: #1b1b1b;
-    color: #dcdcde;
-    box-shadow: 0 8px 24px #0007;
-    font: 400 13px/1.4 var(--sans);
-  }
-  .desktop-playlist-dialog::backdrop { background: #0009; }
-  .desktop-playlist-dialog h2 { margin: 0 0 16px; color: #fff; font-size: 16px; }
-  .desktop-playlist-dialog p { margin: 0; }
-  .desktop-playlist-dialog p:empty { display: none; }
   #desktop-playlist-edit-fields:not([hidden]) { display: grid; gap: 12px; }
   .playlist-edit-dates {
     display: grid;
@@ -1850,20 +1872,6 @@ html { -webkit-tap-highlight-color: transparent; }
     color: inherit;
     font: inherit;
   }
-  .desktop-playlist-dialog footer { display: flex; justify-content: end; gap: 10px; margin-top: 24px; }
-  .desktop-playlist-dialog footer button {
-    min-width: 89px;
-    height: 24px;
-    padding: 0 12px;
-    border: 0;
-    border-radius: 6px;
-    background: #2e2e2e;
-    color: #fff;
-    font: 400 14px var(--sans);
-    cursor: default;
-  }
-  .desktop-playlist-dialog footer button[type="submit"] { background: var(--lime); }
-  .desktop-playlist-dialog footer button:is(:hover, :focus-visible):not(:disabled) { filter: brightness(1.2); }
   .desktop-menu-shortcut { margin-left: auto; color: inherit; font-size: 11px; }
   .desktop-track-menu #desktop-track-info { padding-right: 8px; }
   .track-info-dialog {
@@ -2441,6 +2449,8 @@ html { -webkit-tap-highlight-color: transparent; }
     width: min(225px, calc(100vw - 20px));
     min-width: 0;
   }
+  .playlist-open { padding: 0; border: 0; background: none; text-align: left; }
+  .playlist-row { padding-inline-end: 4px; }
   .track-overflow-menu {
     min-width: 0;
     max-width: calc(100vw - 20px);

@@ -14,6 +14,7 @@
   const $ = (selector) => document.querySelector(selector);
   // Lucide 0.468.0, distributed under LICENSE-lucide. Clone only new placeholders.
   const iconMarkup = {
+    "minus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
     "arrow-down": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m-7-7 7 7 7-7"/></svg>',
     "maximize-2": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/></svg>',
     "info": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 11v5m0-8h.01"/></svg>',
@@ -1156,16 +1157,30 @@
     if (!offlineCompletionPending || document.hidden || !offlinePlan?.enabled ||
         phase !== "ready" || total === 0 || saved !== total) return;
     offlineCompletionPending = false;
-    toast("Recently Added tracks are ready for offline playback.", "success");
+    toast("Your downloads are ready for offline playback.", "success");
   }
-  function configureOfflineAudio(enabled = localStorage.getItem(FlurbOfflineAudio.preference) === "on") {
+  function offlineLibraryKey() { return JSON.stringify([state.cloud?.origin, state.cloud?.id]); }
+  function configureOfflineAudio(categories = FlurbOfflineAudio.enabledCategories()) {
+    const enabled = categories.length > 0;
     const connected = Boolean(state.cloud && state.token && state.libraryFolder);
     const waiting = enabled && connected && !state.cloudSnapshot;
     offlineCutoff = recentCutoff();
     const tracks = new Map();
     if (enabled && connected && !waiting) {
-      for (const track of [...state.catalog.values()].filter((track) => addedDate(track) >= offlineCutoff).sort(recentlyAdded)) {
-        tracks.set(offlineTrackKey(track), track);
+      const include = track => {
+        if (track) tracks.set(offlineTrackKey(track), track);
+      };
+      if (categories.includes("recent")) {
+        for (const track of [...state.catalog.values()].filter(track => addedDate(track) >= offlineCutoff).sort(recentlyAdded)) include(track);
+      }
+      if (categories.includes("favorites")) {
+        for (const id of state.favorites) include(state.catalog.get(id));
+      }
+      if (categories.includes("playlists")) {
+        const excluded = FlurbOfflineAudio.exclusions(offlineLibraryKey());
+        for (const playlist of state.playlists) {
+          if (!excluded.has(playlist.id)) playlist.tracks.forEach(include);
+        }
       }
     }
     const online = navigator.onLine;
@@ -2289,11 +2304,15 @@
   }
 
   let newPlaylistTrack = null;
+  let renamePlaylistTarget = null;
   let newPlaylistBusy = false;
 
-  function openNewPlaylist(track = null) {
+  function openNewPlaylist(track = null, rename = null) {
     newPlaylistTrack = track;
-    els.newPlaylistName.value = "";
+    renamePlaylistTarget = rename;
+    $("#new-playlist-title").textContent = rename ? "Rename playlist" : "New playlist";
+    els.newPlaylistSubmit.textContent = rename ? "Save" : "Create";
+    els.newPlaylistName.value = rename?.name || "";
     els.newPlaylistMessage.textContent = "";
     els.newPlaylist.showModal();
     scheduleViewportSync();
@@ -2326,14 +2345,79 @@
     syncSearchState();
     refreshCatalogView();
   }
+  function isPlaylistExcluded(playlist) {
+    return FlurbOfflineAudio.exclusions(offlineLibraryKey()).has(playlist.id);
+  }
+
+  function togglePlaylistExclusion(playlist) {
+    FlurbOfflineAudio.setExcluded(offlineLibraryKey(), playlist.id, !isPlaylistExcluded(playlist));
+    configureOfflineAudio();
+  }
+
+  function playlistExclusionLabel(playlist) {
+    return isPlaylistExcluded(playlist) ? "Include in offline playback" : "Exclude from offline playback";
+  }
+
+  function makeMobileActions(label, items) {
+    const overflow = document.createElement("div");
+    overflow.className = "track-overflow";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "icon-button track-more";
+    more.setAttribute("aria-label", label);
+    more.innerHTML = '<i data-lucide="ellipsis" aria-hidden="true"></i>';
+    const menu = document.createElement("div");
+    menu.className = "track-overflow-menu";
+    menu.hidden = true;
+    for (const [icon, labelText, action] of items) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.innerHTML = `<i data-lucide="${icon}" aria-hidden="true"></i><span></span>`;
+      const text = item.lastElementChild;
+      const updateLabel = () => { text.textContent = typeof labelText === "function" ? labelText() : labelText; };
+      updateLabel();
+      more.addEventListener("click", updateLabel);
+      item.addEventListener("click", event => {
+        event.stopPropagation();
+        menu.hidden = true;
+        action();
+      });
+      menu.append(item);
+    }
+    more.addEventListener("click", event => {
+      event.stopPropagation();
+      document.querySelectorAll(".track-overflow-menu").forEach(other => { if (other !== menu) other.hidden = true; });
+      menu.hidden = !menu.hidden;
+      menu.classList.remove("opens-up");
+      if (menu.hidden) return;
+      const right = overflow.getBoundingClientRect().right - els.viewButton.getBoundingClientRect().right;
+      menu.style.insetInlineEnd = `${right}px`;
+      if (menu.getBoundingClientRect().bottom > Math.min(window.innerHeight, els.player.getBoundingClientRect().top)) {
+        menu.classList.add("opens-up");
+      }
+    });
+    overflow.append(more, menu);
+    return overflow;
+  }
+
   function makePlaylistRow(playlist) {
-    const row = document.createElement("button"); row.type = "button"; row.className = "library-row artist-row playlist-row";
-    row.setAttribute("aria-label", `Open ${playlist.name}`);
-    const copy = document.createElement("span"); copy.className = "track-copy";
+    const row = document.createElement("div");
+    row.className = "library-row artist-row playlist-row";
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "track-copy playlist-open";
+    open.setAttribute("aria-label", `Open ${playlist.name}`);
     const title = document.createElement("span"); title.className = "track-name"; title.textContent = playlist.name;
     const meta = document.createElement("span"); meta.className = "track-meta"; meta.textContent = `${playlist.tracks.length} tracks`;
-    copy.append(title, meta); row.append(copy);
-    row.addEventListener("click", () => selectPlaylistView(playlist.id));
+    open.append(title, meta);
+    open.addEventListener("click", () => selectPlaylistView(playlist.id));
+    const actions = makeMobileActions(`More actions for ${playlist.name}`, [
+      ["minus", () => playlistExclusionLabel(playlist), () => togglePlaylistExclusion(playlist)],
+      ["pencil", "Rename", () => openNewPlaylist(null, playlist)],
+      ["trash-2", "Delete", () => confirmPlaylistDeletion(playlist)]
+    ]);
+    row.append(open, actions);
+    renderLucideIcons(actions);
     return row;
   }
   async function addTrackToPlaylist(track, playlist) {
@@ -2681,6 +2765,7 @@
   function openDesktopPlaylistMenu(event, playlist) {
     closeDesktopTrackMenu();
     desktopPlaylistTarget = playlist;
+    $("#desktop-offline-playlist span").textContent = playlistExclusionLabel(playlist);
     const order = desktopPlaylistOrder(playlist);
     for (const option of desktopPlaylistMenu.querySelectorAll(".desktop-order-option")) option.hidden = order === null;
     desktopPlaylistOrderButton.setAttribute("aria-pressed", String(order === true));
@@ -2744,9 +2829,17 @@
     renderTracks(false);
   });
 
+  $("#desktop-offline-playlist").addEventListener("click", () => {
+    const playlist = desktopPlaylistTarget;
+    closeDesktopPlaylistMenu();
+    togglePlaylistExclusion(playlist);
+  });
   $("#desktop-delete-playlist").addEventListener("click", () => {
     const playlist = desktopPlaylistTarget;
     closeDesktopPlaylistMenu();
+    confirmPlaylistDeletion(playlist);
+  });
+  function confirmPlaylistDeletion(playlist) {
     openDesktopPlaylistDialog("Delete playlist?", `Delete “${playlist.name}”? Its tracks will remain in your library.`,
       "Delete", async () => {
         const active = state.activePlaylistId === playlist.id;
@@ -2759,9 +2852,19 @@
             { kind: "metadata", key: `playlist_modified_v1:${playlist.id}`, patch: null }
           ];
         });
-        if (saved && deleted && active && state.viewMode === "playlists" && !state.activePlaylistId) setViewMode("library");
+        if (saved && deleted) {
+          if (isPlaylistExcluded(playlist)) FlurbOfflineAudio.setExcluded(offlineLibraryKey(), playlist.id, false);
+          if (active && state.viewMode === "playlists" && !state.activePlaylistId) setViewMode("library");
+        }
       });
-  });
+  }
+
+  function renamePlaylist(playlist, name) {
+    return editCloud(cache => cache.playlists.has(playlist.id) ? [
+      { kind: "playlist", key: playlist.id, patch: { name } },
+      playlistModified(playlist.id, appleTimestamp())
+    ] : []);
+  }
 
   document.addEventListener("pointerdown", event => {
     if (!desktopTrackMenu.contains(event.target)) closeDesktopTrackMenu();
@@ -2901,39 +3004,10 @@
     else actions.append(saved);
     actions.append(favorite);
     if (!desktopLayout.matches) {
-      const overflow = document.createElement("div"); overflow.className = "track-overflow";
-      const more = document.createElement("button"); more.type = "button"; more.className = "icon-button track-more"; more.innerHTML = '<i data-lucide="ellipsis" aria-hidden="true"></i>';
-      const menu = document.createElement("div"); menu.className = "track-overflow-menu"; menu.hidden = true;
-      const add = document.createElement("button"); add.type = "button"; add.innerHTML = '<i data-lucide="list-music" aria-hidden="true"></i>Add to playlist';
-      add.addEventListener("click", (event) => {
-        event.stopPropagation();
-        menu.hidden = true;
-        openPlaylistPicker(track);
-      });
-      const album = document.createElement("button");
-      album.type = "button";
-      album.innerHTML = '<i data-lucide="library" aria-hidden="true"></i>Show album in library';
-      album.addEventListener("click", (event) => {
-        event.stopPropagation();
-        menu.hidden = true;
-        showAlbumInLibrary(track);
-      });
-      menu.append(add, album);
-      more.addEventListener("click", (event) => {
-        event.stopPropagation();
-        document.querySelectorAll(".track-overflow-menu").forEach((other) => { if (other !== menu) other.hidden = true; });
-        menu.hidden = !menu.hidden;
-        menu.classList.remove("opens-up");
-        if (!menu.hidden) {
-          const right = overflow.getBoundingClientRect().right - els.viewButton.getBoundingClientRect().right;
-          menu.style.insetInlineEnd = `${right}px`;
-        }
-        if (!menu.hidden && menu.getBoundingClientRect().bottom > Math.min(window.innerHeight, els.player.getBoundingClientRect().top)) {
-          menu.classList.add("opens-up");
-        }
-      });
-      overflow.append(more, menu);
-      actions.append(overflow);
+      actions.append(makeMobileActions(`More actions for ${trackTitle(track)}`, [
+        ["list-music", "Add to playlist", () => openPlaylistPicker(track)],
+        ["library", "Show album in library", () => showAlbumInLibrary(track)]
+      ]));
     }
     if (desktopLayout.matches) {
       const cell = (value) => {
@@ -3723,8 +3797,9 @@
     els.newPlaylistSubmit.disabled = els.newPlaylistCancel.disabled = true;
     els.newPlaylistMessage.textContent = "";
     try {
-      if (await createPlaylist(name, newPlaylistTrack)) els.newPlaylist.close();
-      else els.newPlaylistMessage.textContent = "Could not create the playlist. Try again.";
+      const saved = renamePlaylistTarget ? await renamePlaylist(renamePlaylistTarget, name) : await createPlaylist(name, newPlaylistTrack);
+      if (saved) els.newPlaylist.close();
+      else els.newPlaylistMessage.textContent = "Could not save the playlist. Try again.";
     } finally {
       newPlaylistBusy = false;
       els.newPlaylistName.readOnly = false;
@@ -3854,13 +3929,17 @@
     if (event.data?.type === "flurb-turso-changed") loadCloudConfig();
     if (event.data?.type === "flurb-turso-status-request") sendCloudStatus();
     if (event.data?.type === "flurb-offline-audio-request") sendOfflineStatus();
-    if (event.data?.type === "flurb-offline-audio-changed" &&
-        offlinePlan?.enabled !== (localStorage.getItem(FlurbOfflineAudio.preference) === "on")) configureOfflineAudio();
+    if (event.data?.type === "flurb-offline-audio-changed") configureOfflineAudio();
   });
   window.addEventListener("storage", (event) => {
     if (event.key === "flurb.turso.connection") loadCloudConfig();
-    if (event.key === FlurbOfflineAudio.preference &&
-        offlinePlan?.enabled !== (event.newValue === "on")) configureOfflineAudio(event.newValue === "on");
+    const category = Object.keys(FlurbOfflineAudio.preferences).find(key => FlurbOfflineAudio.preferences[key] === event.key);
+    if (category) {
+      const categories = FlurbOfflineAudio.enabledCategories().filter(key => key !== category);
+      if (event.newValue === "on") categories.push(category);
+      configureOfflineAudio(categories);
+    }
+    if (event.key === FlurbOfflineAudio.exclusionsKey) configureOfflineAudio();
     if (event.key === "flurb.dropbox.libraryFolder" || event.key === DROPBOX_SIGNED_OUT) refreshDropboxFolder();
   });
   window.addEventListener("online", () => {

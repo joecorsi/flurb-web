@@ -7,10 +7,10 @@
   <title>flurb</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=saved-icon-size-1">
+  <link rel="stylesheet" href="./styles.css?v=offline-categories-1">
   <script src="./turso-sync.js?v=sync-redraw-1" defer></script>
-  <script src="./offline-audio.js?v=2" defer></script>
-  <script src="./settings.js?v=offline-size-1" defer></script>
+  <script src="./offline-audio.js?v=3" defer></script>
+  <script src="./settings.js?v=offline-categories-1" defer></script>
 </head>
 <body class="settings-page">
   <main class="settings-shell">
@@ -55,9 +55,12 @@
     <section class="settings-panel" aria-labelledby="offline-audio-heading">
       <header class="settings-panel-header">
         <h1 id="offline-audio-heading">Offline playback</h1>
-        <button class="settings-switch" id="offline-audio-toggle" type="button" role="switch" aria-labelledby="offline-audio-heading" aria-checked="false"><span aria-hidden="true"></span></button>
       </header>
-      <p class="settings-offline-description">Save Recently Added tracks on this device. Turning this off deletes the downloaded files.</p>
+      <div class="settings-offline-options">
+        <div><span id="offline-option-recent">Recently Added</span><button class="settings-switch" type="button" role="switch" data-offline-category="recent" aria-labelledby="offline-option-recent" aria-checked="false"><span aria-hidden="true"></span></button></div>
+        <div><span id="offline-option-favorites">Favorites</span><button class="settings-switch" type="button" role="switch" data-offline-category="favorites" aria-labelledby="offline-option-favorites" aria-checked="false"><span aria-hidden="true"></span></button></div>
+        <div><span id="offline-option-playlists">Playlists</span><button class="settings-switch" type="button" role="switch" data-offline-category="playlists" aria-labelledby="offline-option-playlists" aria-checked="false"><span aria-hidden="true"></span></button></div>
+      </div>
       <div class="settings-offline-progress" id="offline-audio-progress" hidden>
         <label for="offline-audio-bar" id="offline-audio-count"></label>
         <progress id="offline-audio-bar" value="0" max="1"></progress>

@@ -1,7 +1,25 @@
 (() => {
   "use strict";
 
-  const preference = "flurb.offlineRecentAudio";
+  const preferences = {
+    recent: "flurb.offlineRecentAudio",
+    favorites: "flurb.offlineFavoritesAudio",
+    playlists: "flurb.offlinePlaylistAudio"
+  };
+  const exclusionsKey = "flurb.offlinePlaylistExclusions";
+  const enabledCategories = () => Object.keys(preferences).filter(category => localStorage.getItem(preferences[category]) === "on");
+  function exclusions(library) {
+    try { return new Set(JSON.parse(localStorage.getItem(exclusionsKey))?.[library] || []); }
+    catch (_) { return new Set(); }
+  }
+  function setExcluded(library, id, excluded) {
+    let all;
+    try { all = JSON.parse(localStorage.getItem(exclusionsKey)); } catch (_) {}
+    const ids = exclusions(library);
+    if (excluded) ids.add(id);
+    else ids.delete(id);
+    localStorage.setItem(exclusionsKey, JSON.stringify({ ...all, [library]: [...ids] }));
+  }
   let database;
   function openDatabase() {
     database ??= new Promise((resolve, reject) => {
@@ -54,5 +72,5 @@
   }
 
   const size = async () => (await scan()).bytes;
-  window.FlurbOfflineAudio = { preference, get, put, keep: scan, clear, size };
+  window.FlurbOfflineAudio = { preferences, enabledCategories, exclusionsKey, exclusions, setExcluded, get, put, keep: scan, clear, size };
 })();
