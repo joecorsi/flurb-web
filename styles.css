@@ -691,7 +691,7 @@ html, body, .app-shell, main, .library { width: 100%; max-width: none; }
   stroke-linejoin: round;
 }
 .settings-connection-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.settings-connection-action { display: flex; justify-content: end; margin-top: 10px; }
+.settings-connection-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 10px; margin-top: 10px; }
 .settings-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .settings-panel h1 { margin: 0; font: 600 1.35rem var(--sans); letter-spacing: -.03em; }
 .settings-connect { min-height: 44px; padding: .45rem .85rem; border: 0; border-radius: 4px; color: #fff; background: #0876f9; font: 600 .875rem var(--sans); cursor: default; }

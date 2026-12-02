@@ -2394,7 +2394,7 @@
     icon.setAttribute("role", "img");
     icon.setAttribute("aria-label", "Enabled for offline downloads");
     icon.title = "Enabled for offline downloads";
-    icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>';
+    icon.innerHTML = savedIcon;
     icon.hidden = !FlurbOfflineAudio.enabledCategories().includes("playlists") || isPlaylistExcluded(playlist);
     return icon;
   }
