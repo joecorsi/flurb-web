@@ -665,7 +665,7 @@ html, body, .app-shell, main, .library { width: 100%; max-width: none; }
 .settings-page { min-height: 100dvh; }
 .settings-shell { width: 100%; max-width: 40rem; margin: 0 auto; padding: max(1rem, env(safe-area-inset-top), env(safe-area-inset-bottom)) 1rem; }
 .settings-back { display: inline-block; margin: .4rem 0 1.3rem; color: #bcbcbc; text-decoration: none; font-size: .9rem; }
-.settings-panel { padding: 1.1rem; border: 1px solid #343434; border-radius: 5px; background: #202124; }
+.settings-panel { --settings-panel-padding: 1.1rem; padding: var(--settings-panel-padding); border: 1px solid #343434; border-radius: 5px; background: #202124; }
 .settings-panel + .settings-panel { margin-top: 10px; }
 .settings-connection-heading { margin: 0; }
 .settings-connection-toggle {
@@ -703,15 +703,16 @@ html, body, .app-shell, main, .library { width: 100%; max-width: none; }
   stroke-linejoin: round;
 }
 .settings-connection-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.settings-connection-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 10px; margin-top: 10px; }
+.settings-connection-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 10px; margin-top: var(--settings-panel-padding); }
+.settings-connection-action > .settings-reconnect { margin: 0; }
 .settings-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .settings-panel h1 { margin: 0; font: 600 1.35rem var(--sans); letter-spacing: -.03em; }
 .settings-connect { min-height: 44px; padding: .45rem .85rem; border: 0; border-radius: 4px; color: #fff; background: #0876f9; font: 600 .875rem var(--sans); cursor: default; }
 .settings-connect:hover:not(:disabled) { background: #2588ff; }
 .settings-connect.is-connected { background: #a54fff; }
 .settings-connect.is-connected:hover:not(:disabled) { background: #b86cff; }
-.settings-connect.settings-destructive { background: #ae303c; }
-.settings-connect.settings-destructive:hover:not(:disabled) { background: #c43b48; }
+.settings-connect.settings-destructive { border: 1px solid currentColor; color: #ff6570; background: transparent; }
+.settings-connect.settings-destructive:hover:not(:disabled) { color: #ff8790; background: #ff657015; }
 .settings-field { display: grid; gap: .35rem; color: #a0a1a4; font-size: .76rem; }
 .settings-field input { width: 100%; min-width: 0; min-height: 44px; padding: 0 .75rem; border: 1px solid #343638; border-radius: 4px; color: #eee; background: #171819; font: .85rem var(--sans); }
 .mode-menu .view-option-icon { flex: 0 0 16px; width: 16px; height: 16px; color: #fff; stroke-width: 2; }
