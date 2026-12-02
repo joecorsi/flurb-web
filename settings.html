@@ -7,10 +7,10 @@
   <title>flurb</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=restore-track-1">
+  <link rel="stylesheet" href="./styles.css?v=settings-confirm-1">
   <script src="./turso-sync.js?v=sync-redraw-1" defer></script>
   <script src="./offline-audio.js?v=4" defer></script>
-  <script src="./settings.js?v=restore-track-1" defer></script>
+  <script src="./settings.js?v=settings-confirm-1" defer></script>
 </head>
 <body class="settings-page">
   <main class="settings-shell">
@@ -104,13 +104,13 @@
       </div>
     </section>
   </main>
-  <dialog class="desktop-playlist-dialog" id="turso-disconnect-dialog" aria-labelledby="turso-disconnect-title">
+  <dialog class="desktop-playlist-dialog settings-confirm" id="settings-confirm" aria-labelledby="settings-confirm-title" aria-describedby="settings-confirm-message">
     <form method="dialog">
-      <h2 id="turso-disconnect-title">Disconnect Turso?</h2>
-      <p>Syncing will stop on this device. Queued edits will sync when you reconnect to this library.</p>
+      <h2 id="settings-confirm-title"></h2>
+      <p id="settings-confirm-message"></p>
       <footer>
-        <button type="submit" value="cancel" autofocus>Cancel</button>
-        <button class="settings-connect settings-destructive" type="submit" value="disconnect">Disconnect</button>
+        <button class="settings-connect settings-secondary" type="submit" value="cancel" autofocus>Cancel</button>
+        <button class="settings-connect settings-destructive" type="submit" value="confirm"></button>
       </footer>
     </form>
   </dialog>

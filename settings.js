@@ -243,17 +243,37 @@
     }
   }
 
+  const confirmation = document.querySelector("#settings-confirm");
+  let confirmAction;
+  function confirmConnectionChange(title, message, label, action) {
+    confirmation.querySelector("h2").textContent = title;
+    confirmation.querySelector("p").textContent = message;
+    confirmation.querySelector('[value="confirm"]').textContent = label;
+    confirmAction = action;
+    confirmation.showModal();
+  }
+  confirmation.addEventListener("submit", event => {
+    event.preventDefault();
+    const action = confirmAction;
+    confirmAction = null;
+    confirmation.close();
+    if (event.submitter?.value === "confirm") action?.();
+  });
+  confirmation.addEventListener("cancel", () => { confirmAction = null; });
+
   els.connect.addEventListener("click", () => {
     if (!token) {
       connectDropbox().catch((error) => status(error.message, true));
       return;
     }
-    localStorage.setItem(DROPBOX_SIGNED_OUT, String(Date.now()));
-    localStorage.removeItem("flurb.dropbox.pkce");
-    sessionStorage.removeItem("flurb.dropbox.pkce");
-    clearDropboxTokens();
-    status("Signed out of Dropbox.");
-    notifyPlayer("flurb-dropbox-session-changed");
+    confirmConnectionChange("Sign out of Dropbox?", "You’ll need to reconnect Dropbox to stream music on this device.", "Sign out", () => {
+      localStorage.setItem(DROPBOX_SIGNED_OUT, String(Date.now()));
+      localStorage.removeItem("flurb.dropbox.pkce");
+      sessionStorage.removeItem("flurb.dropbox.pkce");
+      clearDropboxTokens();
+      status("Signed out of Dropbox.");
+      notifyPlayer("flurb-dropbox-session-changed");
+    });
   });
   els.libraryToggle.addEventListener("click", () => {
     if (!els.folders.hidden) setFolderListOpen(false);
@@ -467,13 +487,10 @@
       tursoConnect.disabled = tursoDisconnect.disabled = false;
     }
   });
-  const disconnectDialog = document.querySelector("#turso-disconnect-dialog");
   tursoDisconnect.addEventListener("click", () => {
-    disconnectDialog.returnValue = "";
-    disconnectDialog.showModal();
+    confirmConnectionChange("Disconnect Turso?", "Syncing will stop on this device. Queued edits will sync when you reconnect to this library.", "Disconnect", disconnectTurso);
   });
-  disconnectDialog.addEventListener("close", async () => {
-    if (disconnectDialog.returnValue !== "disconnect") return;
+  async function disconnectTurso() {
     tursoConnect.disabled = tursoDisconnect.disabled = true;
     try {
       await cloud.disconnect();
@@ -486,7 +503,7 @@
     } finally {
       tursoConnect.disabled = tursoDisconnect.disabled = false;
     }
-  });
+  }
   window.addEventListener("message", (event) => {
     if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== "flurb-turso-status") return;
     const config = cloud.readConfig();

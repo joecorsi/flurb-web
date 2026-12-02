@@ -1509,7 +1509,15 @@ img { -webkit-user-drag: none; }
   cursor: default;
 }
 .desktop-playlist-dialog footer button[type="submit"]:not([value]) { background: var(--lime); }
-#turso-disconnect-dialog .settings-destructive { border: 1px solid currentColor; color: #ff6570; background: transparent; }
+#settings-confirm footer .settings-connect {
+  height: auto;
+  min-height: 44px;
+  padding: .45rem .85rem;
+  border-radius: 4px;
+  font: 600 .875rem var(--sans);
+}
+#settings-confirm .settings-secondary { border: 1px solid #4d4d50; background: #2e2e2e; }
+#settings-confirm .settings-destructive { border: 1px solid currentColor; color: #ff6570; background: transparent; }
 .desktop-playlist-dialog footer button:is(:hover, :focus-visible):not(:disabled) { filter: brightness(1.2); }
 .playlist-picker::backdrop { background: #000a; }
 .playlist-picker-body {
@@ -2509,7 +2517,10 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .clear-search svg { width: 20px; height: 20px; }
   .mode-select { min-width: 0; }
-  #view-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #view-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #view-label-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mode-select .settings-view-icon { display: none; }
+  .is-mobile-settings .mode-select .settings-view-icon { display: block; stroke: currentColor; }
   .breadcrumb-row { position: relative; grid-column: 1 / -1; }
   .breadcrumbs { position: relative; }
   .breadcrumbs-path { padding-inline: calc(var(--top-row-height) + 6px) 32px; }
