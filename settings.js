@@ -346,7 +346,7 @@
   const offlineStatus = document.querySelector("#offline-audio-status");
   const offlineSize = document.querySelector("#offline-audio-size");
   const offlineSizeNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-  function renderOfflineSize(bytes) {
+  function formatOfflineSize(bytes) {
     const units = ["B", "KB", "MB", "GB", "TB"];
     let value = bytes;
     let unit = 0;
@@ -354,12 +354,17 @@
       value /= 1000;
       unit += 1;
     }
-    offlineSize.textContent = `${offlineSizeNumber.format(value)} ${units[unit]}`;
+    return `${offlineSizeNumber.format(value)} ${units[unit]}`;
   }
-  function renderOfflineAudio({ phase, saved, total, title, bytes } = {}) {
+  function renderOfflineAudio({ phase, saved, total, title, bytes, categoryBytes } = {}) {
     const enabled = FlurbOfflineAudio.enabledCategories();
-    for (const toggle of offlineCategories) toggle.setAttribute("aria-checked", String(enabled.includes(toggle.dataset.offlineCategory)));
-    if (Number.isFinite(bytes)) renderOfflineSize(bytes);
+    for (const toggle of offlineCategories) {
+      const category = toggle.dataset.offlineCategory;
+      const active = enabled.includes(category);
+      toggle.setAttribute("aria-checked", String(active));
+      if (!active || categoryBytes) toggle.previousElementSibling.textContent = formatOfflineSize(active ? categoryBytes?.[category] || 0 : 0);
+    }
+    if (Number.isFinite(bytes)) offlineSize.textContent = formatOfflineSize(bytes);
     offlineProgress.hidden = !enabled.length || !(total > 0);
     offlineBar.max = total || 1;
     offlineBar.value = saved || 0;
@@ -384,7 +389,7 @@
     localStorage.setItem(key, localStorage.getItem(key) === "on" ? "off" : "on");
     renderOfflineAudio();
     if (window.parent === window && !FlurbOfflineAudio.enabledCategories().length) {
-      FlurbOfflineAudio.clear().then(() => renderOfflineSize(0), () => renderOfflineAudio({ phase: "clear-error" }));
+      FlurbOfflineAudio.clear().then(() => renderOfflineAudio({ bytes: 0 }), () => renderOfflineAudio({ phase: "clear-error" }));
     }
     notifyPlayer("flurb-offline-audio-changed");
   });
@@ -400,7 +405,7 @@
   });
   renderOfflineAudio();
   if (window.parent === window) {
-    window.FlurbOfflineAudio.size().then(renderOfflineSize, () => {
+    window.FlurbOfflineAudio.size().then(bytes => { offlineSize.textContent = formatOfflineSize(bytes); }, () => {
       offlineSize.textContent = "Unavailable";
     });
   }

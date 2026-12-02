@@ -1657,6 +1657,7 @@ html { -webkit-tap-highlight-color: transparent; }
   border-bottom: 1px solid #343434;
   font-size: .85rem;
 }
+.offline-category-size { margin-inline-start: auto; color: #bcbcbc; font-variant-numeric: tabular-nums; }
 .settings-offline-size { display: flex; justify-content: space-between; gap: 10px; margin: .75rem 0 0; color: #bcbcbc; font-size: .82rem; }
 .settings-offline-size span { color: #eee; font-variant-numeric: tabular-nums; }
 .settings-offline-progress {
@@ -2365,6 +2366,27 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .player .transport .icon-button svg { width: 19.8px; height: 19.8px; }
   .player .transport .play-button svg { width: 26.4px; height: 26.4px; }
+  body:not(.is-artwork-viewing) .player {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "track transport";
+    gap: 0;
+    padding: 0 4px 0 8px;
+    border: 0;
+    box-shadow: inset 0 0 0 1px #ffffff24, 0 8px 28px #0006;
+  }
+  body:not(.is-artwork-viewing) .player-track {
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-areas: "cover info";
+  }
+  body:not(.is-artwork-viewing) .player :is(.player-track-actions, .scrubber-row, #shuffle-button, #previous-button, #repeat-button) {
+    display: none;
+  }
+  body:not(.is-artwork-viewing) .player .transport {
+    width: auto;
+    grid-template-columns: repeat(2, 44px);
+    gap: 0;
+    margin: 0;
+  }
   .player .scrubber-row {
     display: grid;
     grid-template-columns: 37px minmax(0, 1fr) 37px;

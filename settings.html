@@ -7,10 +7,10 @@
   <title>flurb</title>
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=1">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=1">
-  <link rel="stylesheet" href="./styles.css?v=offline-categories-1">
+  <link rel="stylesheet" href="./styles.css?v=compact-player-1">
   <script src="./turso-sync.js?v=sync-redraw-1" defer></script>
-  <script src="./offline-audio.js?v=3" defer></script>
-  <script src="./settings.js?v=offline-categories-1" defer></script>
+  <script src="./offline-audio.js?v=4" defer></script>
+  <script src="./settings.js?v=compact-player-1" defer></script>
 </head>
 <body class="settings-page">
   <main class="settings-shell">
@@ -57,9 +57,9 @@
         <h1 id="offline-audio-heading">Offline playback</h1>
       </header>
       <div class="settings-offline-options">
-        <div><span id="offline-option-recent">Recently Added</span><button class="settings-switch" type="button" role="switch" data-offline-category="recent" aria-labelledby="offline-option-recent" aria-checked="false"><span aria-hidden="true"></span></button></div>
-        <div><span id="offline-option-favorites">Favorites</span><button class="settings-switch" type="button" role="switch" data-offline-category="favorites" aria-labelledby="offline-option-favorites" aria-checked="false"><span aria-hidden="true"></span></button></div>
-        <div><span id="offline-option-playlists">Playlists</span><button class="settings-switch" type="button" role="switch" data-offline-category="playlists" aria-labelledby="offline-option-playlists" aria-checked="false"><span aria-hidden="true"></span></button></div>
+        <div><span id="offline-option-recent">Recently Added</span><span class="offline-category-size">0 B</span><button class="settings-switch" type="button" role="switch" data-offline-category="recent" aria-labelledby="offline-option-recent" aria-checked="false"><span aria-hidden="true"></span></button></div>
+        <div><span id="offline-option-favorites">Favorites</span><span class="offline-category-size">0 B</span><button class="settings-switch" type="button" role="switch" data-offline-category="favorites" aria-labelledby="offline-option-favorites" aria-checked="false"><span aria-hidden="true"></span></button></div>
+        <div><span id="offline-option-playlists">Playlists</span><span class="offline-category-size">0 B</span><button class="settings-switch" type="button" role="switch" data-offline-category="playlists" aria-labelledby="offline-option-playlists" aria-checked="false"><span aria-hidden="true"></span></button></div>
       </div>
       <div class="settings-offline-progress" id="offline-audio-progress" hidden>
         <label for="offline-audio-bar" id="offline-audio-count"></label>

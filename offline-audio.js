@@ -53,6 +53,7 @@
     const db = await openDatabase();
     return new Promise((resolve, reject) => {
       const saved = new Set();
+      const sizes = new Map();
       let bytes = 0;
       const tx = db.transaction("tracks", allowed ? "readwrite" : "readonly");
       const tracks = tx.objectStore("tracks");
@@ -62,11 +63,13 @@
         if (!cursor) return;
         if (!allowed || allowed.has(cursor.key)) {
           saved.add(cursor.key);
-          bytes += cursor.value.size || 0;
+          const size = cursor.value.size || 0;
+          bytes += size;
+          if (allowed) sizes.set(cursor.key, size);
         } else cursor.delete();
         cursor.continue();
       };
-      tx.oncomplete = () => resolve({ saved, bytes });
+      tx.oncomplete = () => resolve({ saved, bytes, sizes });
       tx.onabort = () => reject(tx.error);
     });
   }

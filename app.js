@@ -297,7 +297,12 @@
       els.nowTitle.textContent = title;
       updateTitleMarquee();
     }
-    els.nowPlayingLink.setAttribute("aria-label", `Open folder containing ${title}`);
+    updateNowPlayingLabel();
+  }
+  function updateNowPlayingLabel() {
+    const title = els.nowTitle.textContent;
+    const action = desktopLayout.matches || !els.artworkViewer.hidden ? "Open folder containing" : "View artwork and controls for";
+    els.nowPlayingLink.setAttribute("aria-label", `${action} ${title}`);
   }
   function setPlayerMetadata(track) {
     updatePlayerTitle(track);
@@ -761,7 +766,11 @@
     if (link) els.playerArtwork.src = link;
     else els.playerArtwork.removeAttribute("src");
     els.playerArtworkShell.classList.toggle("has-artwork", Boolean(link));
-    els.playerArtworkButton.disabled = !link;
+    els.playerArtworkButton.disabled = desktopLayout.matches ? !link : !track;
+    if (!desktopLayout.matches && !els.artworkViewer.hidden && track && state.viewerTrack?.id !== track.id) {
+      state.viewerTrack = track;
+      updateViewerArtwork(track);
+    }
   }
   function updateViewerArtwork(track) {
     const link = track && state.artworkLinks.get(track.id);
@@ -771,11 +780,13 @@
     els.artworkViewerCover.classList.toggle("has-artwork", Boolean(link));
   }
   function openArtworkViewer(track) {
-    if (!track || !state.artworkLinks.has(track.id)) return;
+    if (!track || (desktopLayout.matches && !state.artworkLinks.has(track.id))) return;
     state.viewerTrack = track;
     updateViewerArtwork(track);
     els.artworkViewer.hidden = false;
     document.body.classList.add("is-artwork-viewing");
+    updateNowPlayingLabel();
+    updateTitleMarquee();
     if (desktopLayout.matches) $("#artwork-viewer-close").focus();
     els.playerArtworkButton.setAttribute("aria-label", "Close track artwork");
     const stickyBottom = els.librarySticky.getBoundingClientRect().bottom;
@@ -787,6 +798,8 @@
   function closeArtworkViewer() {
     els.artworkViewer.hidden = true;
     document.body.classList.remove("is-artwork-viewing");
+    updateNowPlayingLabel();
+    updateTitleMarquee();
     els.playerArtworkButton.setAttribute("aria-label", "View current track artwork");
     state.viewerTrack = null;
   }
@@ -1104,6 +1117,12 @@
   let offlineDownload;
   let offlineSaved = new Set();
   let offlineBytes = 0;
+  let offlineCategoryBytes = {};
+  function addOfflineCategoryBytes(plan, key, size) {
+    for (const category of plan.membership.get(key)) {
+      offlineCategoryBytes[category] = (offlineCategoryBytes[category] || 0) + size;
+    }
+  }
   let offlineCompletionPending = false;
   let offlineClear;
   let offlineRetryAt = Infinity;
@@ -1145,7 +1164,7 @@
     $("#settings-frame").contentWindow?.postMessage({ type: "flurb-offline-audio-status", ...offlineStatus }, location.origin);
   }
   function setOfflineStatus(phase, total, track) {
-    offlineStatus = { phase, saved: offlineSaved.size, total, bytes: offlineBytes, title: track ? trackTitle(track) : "" };
+    offlineStatus = { phase, saved: offlineSaved.size, total, bytes: offlineBytes, categoryBytes: offlineCategoryBytes, title: track ? trackTitle(track) : "" };
     offlinePlayerBar.max = total || 1;
     offlinePlayerBar.value = offlineStatus.saved;
     offlinePlayerProgress.hidden = phase !== "downloading" || !total;
@@ -1166,20 +1185,25 @@
     const waiting = enabled && connected && !state.cloudSnapshot;
     offlineCutoff = recentCutoff();
     const tracks = new Map();
+    const membership = new Map();
     if (enabled && connected && !waiting) {
-      const include = track => {
-        if (track) tracks.set(offlineTrackKey(track), track);
+      const include = (category, track) => {
+        if (!track) return;
+        const key = offlineTrackKey(track);
+        tracks.set(key, track);
+        if (!membership.has(key)) membership.set(key, new Set());
+        membership.get(key).add(category);
       };
       if (categories.includes("recent")) {
-        for (const track of [...state.catalog.values()].filter(track => addedDate(track) >= offlineCutoff).sort(recentlyAdded)) include(track);
+        for (const track of [...state.catalog.values()].filter(track => addedDate(track) >= offlineCutoff).sort(recentlyAdded)) include("recent", track);
       }
       if (categories.includes("favorites")) {
-        for (const id of state.favorites) include(state.catalog.get(id));
+        for (const id of state.favorites) include("favorites", state.catalog.get(id));
       }
       if (categories.includes("playlists")) {
         const excluded = FlurbOfflineAudio.exclusions(offlineLibraryKey());
         for (const playlist of state.playlists) {
-          if (!excluded.has(playlist.id)) playlist.tracks.forEach(include);
+          if (!excluded.has(playlist.id)) for (const track of playlist.tracks) include("playlists", track);
         }
       }
     }
@@ -1187,8 +1211,11 @@
     const previous = offlinePlan;
     if (previous?.enabled === enabled && previous.connected === connected && previous.waiting === waiting &&
         previous.online === online && previous.tracks.size === tracks.size &&
-        [...tracks.keys()].every((key) => previous.tracks.has(key)) && Date.now() < offlineRetryAt) return;
-    offlinePlan = { enabled, connected, waiting, tracks, online };
+        [...membership].every(([key, categories]) => {
+          const old = previous.membership.get(key);
+          return old?.size === categories.size && [...categories].every(category => old.has(category));
+        }) && Date.now() < offlineRetryAt) return;
+    offlinePlan = { enabled, connected, waiting, tracks, membership, online };
     if (!enabled) offlineCompletionPending = false;
     if (!enabled || !connected || !online || !tracks.size) {
       offlinePlayerProgress.hidden = true;
@@ -1227,15 +1254,17 @@
             continue;
           }
         }
+        offlineCategoryBytes = {};
         if (!enabled || !connected || waiting) {
           setOfflineStatus(!enabled ? "off" : waiting ? "waiting" : "connect", 0);
           continue;
         }
         try {
-          const { saved, bytes } = await FlurbOfflineAudio.keep(tracks);
+          const { saved, bytes, sizes } = await FlurbOfflineAudio.keep(tracks);
           if (handled !== offlinePlan) continue;
           offlineSaved = saved;
           offlineBytes = bytes;
+          for (const [key, size] of sizes) addOfflineCategoryBytes(handled, key, size);
           updateSavedIcons();
           const needsDownloads = saved.size < tracks.size;
           let phase = !online && needsDownloads ? "offline" : "ready";
@@ -1255,8 +1284,9 @@
                 const blob = downloaded.type.startsWith("audio/") || !offlineMimeTypes[extension]
                   ? downloaded : downloaded.slice(0, downloaded.size, offlineMimeTypes[extension]);
                 await FlurbOfflineAudio.put(key, blob);
-                if (offlinePlan.tracks.has(key)) {
+                if (handled === offlinePlan) {
                   saved.add(key);
+                  addOfflineCategoryBytes(handled, key, blob.size);
                   offlineBytes += blob.size;
                   offlineCompletionPending = true;
                   updateSavedIcons();
@@ -1905,6 +1935,7 @@
   }
   function arrangeDesktopControls() {
     els.newPlaylistName.type = desktopLayout.matches ? "text" : "search";
+    updateNowPlayingLabel();
     const search = els.search.closest(".search-box");
     if (desktopLayout.matches) {
       $(".desktop-search").append(search);
@@ -2355,7 +2386,7 @@
   }
 
   function playlistExclusionLabel(playlist) {
-    return isPlaylistExcluded(playlist) ? "Include in offline playback" : "Exclude from offline playback";
+    return isPlaylistExcluded(playlist) ? "Allow downloads" : "Skip downloads";
   }
 
   function makeMobileActions(label, items) {
@@ -3447,7 +3478,7 @@
     const hasTrack = Boolean(state.current);
     els.play.disabled = (!hasTrack && !state.catalog.size) || state.loadingTrack;
     els.nowPlayingLink.disabled = !hasTrack;
-    els.playerArtworkButton.disabled = !state.current || !state.artworkLinks.has(state.current.id);
+    els.playerArtworkButton.disabled = !state.current || (desktopLayout.matches && !state.artworkLinks.has(state.current.id));
     els.nowPlayingLink.setAttribute("aria-label", hasTrack ? `Open folder containing ${trackTitle(state.current)}` : "Nothing playing");
     els.previous.disabled = !hasTrack;
     els.next.disabled = !hasTrack;
@@ -3847,15 +3878,24 @@
   document.addEventListener("pointercancel", finishTitlePointer);
   els.nowPlayingLink.addEventListener("click", (event) => {
     if (state.titleScrollGesture) { event.preventDefault(); state.titleScrollGesture = false; return; }
+    if (!desktopLayout.matches && els.artworkViewer.hidden) {
+      openArtworkViewer(state.current);
+      return;
+    }
     if (state.current) {
       if (!els.artworkViewer.hidden) closeArtworkViewer();
       showAlbumInLibrary(state.current);
     }
   });
+  $(".player-track").addEventListener("click", event => {
+    if (!desktopLayout.matches && els.artworkViewer.hidden && !event.target.closest("button")) {
+      openArtworkViewer(state.current);
+    }
+  });
   $("#artwork-viewer-close").addEventListener("click", closeArtworkViewer);
   els.playerArtworkButton.addEventListener("click", () => {
     if (!els.artworkViewer.hidden) closeArtworkViewer();
-    else if (state.current && state.artworkLinks.has(state.current.id)) openArtworkViewer(state.current);
+    else openArtworkViewer(state.current);
   });
   let artworkSwipeStart = null;
   els.artworkViewer.addEventListener("pointerdown", (event) => {
