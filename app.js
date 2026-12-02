@@ -72,7 +72,7 @@
     librarySticky: $("#library-sticky"), playerArtworkButton: $("#player-artwork-button"), playerArtwork: $("#player-artwork"), playerArtworkShell: $("#player-artwork-shell"),
     artworkViewer: $("#artwork-viewer"), artworkViewerImage: $("#artwork-viewer-image"), artworkViewerCover: $("#artwork-viewer-cover"),
     settingsButton: $("#settings-button"), settingsOverlay: $("#settings-overlay"), settingsClose: $("#settings-close"), nowPlayingLink: $("#now-playing-link"), nowTitleViewport: $("#now-title-viewport"), emptyGlyph: $(".empty-glyph"),
-    viewButton: $("#view-button"), viewLabel: $("#view-label-text"), viewMenu: $("#view-menu"),
+    viewButton: $("#view-button"), viewLabel: $("#view-label"), viewMenu: $("#view-menu"),
     recentOption: $('[data-view="recent"]'), recentCount: $("#recent-count"), favoritesOption: $('[data-view="favorites"]'), favoritesCount: $("#favorites-count"),
     playlistsOption: $('[data-view="playlists"]'), playlistsCount: $("#playlists-count"), libraryOption: $('[data-view="library"]'), libraryCount: $("#library-count"),
     trackList: $("#track-list"), tableScroll: $("#table-scroll"), tableBody: $("#table-body"), emptyState: $("#empty-state"), trackCount: $("#track-count"), notice: $("#notice"), noticeMessage: $("#notice-message"),
@@ -481,13 +481,14 @@
     const rootSlot = document.createElement("span");
     rootSlot.className = "breadcrumb-root-slot";
     els.breadcrumbs.append(rootSlot, scroller);
+    const inlineSettings = document.body.classList.contains("is-mobile-settings");
     const rootLabel = state.viewMode === "recent" ? "recent" : state.viewMode === "favorites" ? "favorites" : state.viewMode === "playlists" ? "playlists" : "lib";
     let foldersDepth = 0;
     const addCrumb = (name, current, onClick, depth = 0, isRoot = false) => {
       const crumb = document.createElement("button");
       crumb.type = "button";
-      const rootIcon = ({ recent: "clock-3", favorites: "heart", playlists: "list-music", library: "library" })[state.viewMode];
-      crumb.className = `breadcrumb${isRoot ? " breadcrumb-root" : ""}${isRoot && state.viewMode === "favorites" ? " favorites-root" : ""}${current ? " current" : ""}`;
+      const rootIcon = inlineSettings ? "settings" : ({ recent: "clock-3", favorites: "heart", playlists: "list-music", library: "library" })[state.viewMode];
+      crumb.className = `breadcrumb${isRoot ? " breadcrumb-root" : ""}${isRoot && !inlineSettings && state.viewMode === "favorites" ? " favorites-root" : ""}${current ? " current" : ""}`;
       if (isRoot) {
         crumb.innerHTML = `<i data-lucide="${rootIcon}" aria-hidden="true"></i>`;
         crumb.setAttribute("aria-label", name);
@@ -507,6 +508,10 @@
       (isRoot ? rootSlot : scroller).append(crumb);
       if (isRoot) renderLucideIcons(crumb);
     };
+    if (inlineSettings) {
+      addCrumb("Settings", true, () => $("#settings-frame").contentWindow?.scrollTo(0, 0), 0, true);
+      return;
+    }
     if (state.viewMode === "playlists") {
       const playlist = state.playlists.find((item) => item.id === state.activePlaylistId);
       addCrumb(rootLabel, !playlist, goHomeLibrary, 0, true);
@@ -585,6 +590,7 @@
     if (inline) els.search.blur();
     syncSettingsPlayerClearance();
     updateConnection();
+    renderBreadcrumbs();
   }
   function closeSettings(restoreFocus = true) {
     saveSettingsScroll();

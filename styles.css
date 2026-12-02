@@ -2517,10 +2517,7 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .clear-search svg { width: 20px; height: 20px; }
   .mode-select { min-width: 0; }
-  #view-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  #view-label-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mode-select .settings-view-icon { display: none; }
-  .is-mobile-settings .mode-select .settings-view-icon { display: block; stroke: currentColor; }
+  #view-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .breadcrumb-row { position: relative; grid-column: 1 / -1; }
   .breadcrumbs { position: relative; }
   .breadcrumbs-path { padding-inline: calc(var(--top-row-height) + 6px) 32px; }
@@ -2593,7 +2590,6 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .mode-menu .view-option-check { flex-basis: 14px; }
   .is-mobile-settings .track-list { visibility: hidden; }
-  .is-mobile-settings .breadcrumbs { visibility: hidden; }
   .is-mobile-settings .settings-overlay {
     z-index: 30;
     inset: var(--library-sticky-height) 0 0;
