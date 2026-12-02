@@ -2307,9 +2307,16 @@ html { -webkit-tap-highlight-color: transparent; }
   .app-shell { position: relative; }
   .track-list { padding-bottom: var(--mobile-player-clearance); }
   body.is-keyboard-open .track-list { padding-bottom: 1rem; }
+  body.is-artwork-viewing {
+    --fullscreen-artwork-gap: 50px;
+  }
   body.is-artwork-viewing .library { background: #111213; }
   body.is-artwork-viewing .track-list { visibility: hidden; }
-  .artwork-viewer-art { inset: 8px 10px; container-type: size; }
+  .artwork-viewer-art {
+    inset: 8px 10px var(--fullscreen-artwork-gap);
+    align-items: end;
+    container-type: size;
+  }
   .artwork-viewer-cover { width: min(100%, 100cqh); }
   .notice.error { bottom: var(--mobile-player-clearance); }
   body.is-keyboard-open .notice.error { bottom: calc(var(--visual-viewport-bottom, 0px) + 10px); }
@@ -2336,7 +2343,7 @@ html { -webkit-tap-highlight-color: transparent; }
     padding: 10px 10px 12px;
     overflow: hidden;
     border: 1px solid #ffffff24;
-    border-radius: 20px;
+    border-radius: 4px;
     background: #202024;
     box-shadow: 0 8px 28px #0006;
   }
@@ -2353,6 +2360,7 @@ html { -webkit-tap-highlight-color: transparent; }
     gap: 10px;
   }
   .player-artwork-button, .player-artwork-shell { width: 48px; height: 48px; }
+  .player-artwork-shell { top: 0; }
   .player .now-playing { align-items: stretch; text-align: left; gap: 4px; }
   .player .now-playing strong { font-size: 15px; }
   .player #now-album { font-size: 12px; }
@@ -2366,11 +2374,14 @@ html { -webkit-tap-highlight-color: transparent; }
   }
   .player .transport .icon-button svg { width: 19.8px; height: 19.8px; }
   .player .transport .play-button svg { width: 26.4px; height: 26.4px; }
+  body.is-artwork-viewing .player {
+    bottom: calc(var(--mobile-player-lift) + var(--fullscreen-artwork-gap));
+  }
   body:not(.is-artwork-viewing) .player {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "track transport";
     gap: 0;
-    padding: 0 4px 0 8px;
+    padding: 0 4px 0 0;
     border: 0;
     box-shadow: inset 0 0 0 1px #ffffff24, 0 8px 28px #0006;
   }
@@ -2386,6 +2397,13 @@ html { -webkit-tap-highlight-color: transparent; }
     grid-template-columns: repeat(2, 44px);
     gap: 0;
     margin: 0;
+  }
+  body:not(.is-artwork-viewing) .player .transport :is(#play-button, #next-button) {
+    color: #fff !important;
+  }
+  body:not(.is-artwork-viewing) .player .transport :is(#play-button, #next-button) svg {
+    width: 26.4px;
+    height: 26.4px;
   }
   .player .scrubber-row {
     display: grid;
