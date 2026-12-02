@@ -136,6 +136,7 @@
     audioObjectURL: null,
     bufferingAudio: false,
     playbackPosition: 0,
+    interruptedPosition: null,
     playbackLinks: new Map(),
     repeat: "off",
     favorites: new Set(),
@@ -3305,16 +3306,30 @@
   function lastTrackKey() {
     return `flurb.lastTrack:${offlineLibraryKey()}`;
   }
+  let lastTrackSavedAt = 0;
+  function rememberPlayback(force = false) {
+    if (!state.cloud || state.loadingTrack || state.restoredTrack ||
+        state.current?.id !== state.audioTrackId || !state.catalog.has(state.audioTrackId)) return;
+    const now = Date.now();
+    if (!force && now - lastTrackSavedAt < 5000) return;
+    lastTrackSavedAt = now;
+    localStorage.setItem(lastTrackKey(), JSON.stringify({ id: state.audioTrackId, position: state.playbackPosition }));
+  }
   function restoreLastTrack() {
-    const track = state.catalog.get(localStorage.getItem(lastTrackKey()));
+    const saved = localStorage.getItem(lastTrackKey());
+    let checkpoint;
+    try { checkpoint = JSON.parse(saved); } catch (_) {}
+    const track = state.catalog.get(checkpoint?.id ?? saved);
     if (!track) return;
     state.current = track;
     state.restoredTrack = true;
+    state.playbackPosition = Number.isFinite(checkpoint?.position) && checkpoint.position > 0 ? checkpoint.position : 0;
     setPlayerMetadata(track);
     updatePlayerArtwork(track);
     queueTrackArtwork(track, true);
     updateFavoriteButton();
     updateTransport();
+    renderProgress();
   }
   function playTrack(track) {
     startPlayback({ selected: track.id });
@@ -3344,7 +3359,7 @@
     const queue = FlurbPlayback.create(tracks, { start: selected, shuffle: state.shuffle });
     queue.context = playbackContext();
     state.playback = queue;
-    return playQueuedTrack();
+    return playQueuedTrack({ position: restore ? state.playbackPosition : 0 });
   }
   function setAudioSessionType(type) {
     try {
@@ -3412,6 +3427,7 @@
     cancelAudioStart?.();
     state.loadingTrack = true;
     state.restoredTrack = false;
+    state.interruptedPosition = null;
     state.current = track;
     state.bufferingAudio = true;
     state.playbackPosition = position;
@@ -3448,7 +3464,11 @@
         if (requestId !== state.playRequest) return;
         await playAudioSource(track, replacement, position);
       }
-      if (requestId === state.playRequest) hideNotice();
+      if (requestId === state.playRequest) {
+        state.loadingTrack = false;
+        rememberPlayback(true);
+        hideNotice();
+      }
     } catch (error) {
       if (requestId === state.playRequest) {
         if (error.name === "TimeoutError") els.audio.pause();
@@ -3474,11 +3494,14 @@
     if (!state.playback || state.playback.finished) return startPlayback();
     const { audio } = els;
     if (state.audioTrackId !== state.current?.id) return playQueuedTrack();
-    const position = audio.error ? state.playbackPosition : audio.currentTime;
+    const position = state.interruptedPosition ?? (audio.error ? state.playbackPosition : audio.currentTime);
+    const recovering = state.interruptedPosition !== null;
+    state.interruptedPosition = null;
     if (audio.error || !audio.getAttribute("src")) return playQueuedTrack({ position, refreshLink: true });
     const requestId = ++state.playRequest;
     try {
-      // Buffered audio can still resume even when the link's refresh window has passed.
+      // Keep the buffered source if it still works after an interruption.
+      if (recovering && audio.currentTime !== position) audio.currentTime = position;
       await startAudio();
       if (requestId === state.playRequest) {
         hideNotice();
@@ -3630,7 +3653,7 @@
   }
   function renderProgress() {
     const duration = els.audio.duration;
-    if (!state.bufferingAudio && navigator.audioSession?.state !== "interrupted") {
+    if (!state.restoredTrack && state.interruptedPosition === null && !state.bufferingAudio && !els.audio.error && navigator.audioSession?.state !== "interrupted") {
       state.playbackPosition = els.audio.currentTime;
     }
     const position = state.playbackPosition;
@@ -4067,7 +4090,7 @@
     syncCloud();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) return;
+    if (document.hidden) { rememberPlayback(true); return; }
     announceOfflineCompletion();
     syncCloud();
     checkVisibleArtwork();
@@ -4103,13 +4126,14 @@
     els.progress.style.setProperty("--progress", `${Number(els.progress.value)}%`);
     if (Number.isFinite(els.audio.duration)) els.audio.currentTime = (Number(els.progress.value) / 100) * els.audio.duration;
   });
-  els.audio.addEventListener("timeupdate", renderProgress);
+  window.addEventListener("pagehide", () => rememberPlayback(true));
+  els.audio.addEventListener("timeupdate", () => {
+    renderProgress();
+    if (!els.audio.paused && !els.audio.ended) rememberPlayback();
+  });
   els.audio.addEventListener("loadedmetadata", renderProgress);
   els.audio.addEventListener("play", updateTransport);
   els.audio.addEventListener("playing", () => {
-    if (state.cloud && state.current?.id === state.audioTrackId && state.catalog.has(state.audioTrackId)) {
-      localStorage.setItem(lastTrackKey(), state.audioTrackId);
-    }
     state.bufferingAudio = false;
     prepareNextTrack();
     renderProgress();
@@ -4120,7 +4144,10 @@
     if (els.audio.paused && !state.loadingTrack) state.bufferingAudio = false;
     renderProgress();
   });
-  els.audio.addEventListener("pause", updatePlayingRows);
+  els.audio.addEventListener("pause", () => {
+    rememberPlayback(true);
+    updatePlayingRows();
+  });
   els.audio.addEventListener("ended", () => {
     if (!state.playback || state.repeat === "one" || state.audioTrackId !== state.current?.id) return;
     if (!playNext()) {
@@ -4139,7 +4166,9 @@
 
   navigator.audioSession?.addEventListener?.("statechange", () => {
     if (navigator.audioSession.state === "interrupted" && (state.loadingTrack || navigator.audioSession.type === "playback")) {
+      if (state.audioTrackId === state.current?.id) state.interruptedPosition = state.playbackPosition;
       pausePlayback({ releaseSession: true });
+      rememberPlayback(true);
     }
     renderProgress();
   });
