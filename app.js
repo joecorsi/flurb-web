@@ -3554,11 +3554,18 @@
     if (els.audio.currentTime > 3) els.audio.currentTime = 0;
     else playNext(-1);
   }
+  function playFromCurrentView() {
+    if (state.restoredTrack || (state.playback?.context === playbackContext() && !state.playback.finished)) {
+      return resumePlayback();
+    }
+    return startPlayback();
+  }
   function registerMediaSessionActions() {
     const session = navigator.mediaSession;
     if (!session?.setActionHandler) return;
     const actions = {
-      play: resumePlayback,
+      play: () => document.hidden || state.interruptedPosition !== null
+        ? resumePlayback() : playFromCurrentView(),
       pause: pausePlayback,
       previoustrack: playPrevious,
       nexttrack: () => playNext(1),
@@ -4103,8 +4110,7 @@
   setInterval(checkVisibleArtwork, ARTWORK_REVISION_INTERVAL);
   els.play.addEventListener("click", () => {
     if (!els.audio.paused) pausePlayback();
-    else if (state.restoredTrack || (state.playback?.context === playbackContext() && !state.playback.finished)) resumePlayback();
-    else startPlayback();
+    else playFromCurrentView();
   });
   els.previous.addEventListener("click", playPrevious);
   els.next.addEventListener("click", () => playNext(1));
