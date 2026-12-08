@@ -1740,6 +1740,8 @@
       case "date": return addedDate(track);
     }
   }
+  let desktopLibraryOrder;
+  let desktopAlbumIndex;
   function desktopTracks() {
     const context = playbackContext();
     const cutoff = state.viewMode === "recent" ? recentCutoff() : null;
@@ -1752,9 +1754,15 @@
     if (isRecentlyAddedGrid()) tracks = recentAlbums("").flatMap(album =>
       album.tracks.filter(track => addedDate(track) >= cutoff).sort(albumTrackOrder));
     else if (state.viewMode === "library" && state.folderPath === CATALOG_ROOT) {
-      tracks = [...state.catalog.values()].sort((a,b) =>
-        compareTrackNames(artistName(a), artistName(b)) ||
-        compareTrackNames(playerAlbum(a), playerAlbum(b)) || albumTrackOrder(a,b));
+      if (desktopLibraryOrder?.catalog !== state.catalog) {
+        const entries = [...state.catalog.values()].map(track => ({
+          track, artist: artistName(track), album: playerAlbum(track)
+        }));
+        entries.sort((a, b) => compareTrackNames(a.artist, b.artist) ||
+          compareTrackNames(a.album, b.album) || albumTrackOrder(a.track, b.track));
+        desktopLibraryOrder = { catalog: state.catalog, tracks: entries.map(entry => entry.track) };
+      }
+      tracks = sort ? desktopLibraryOrder.tracks.slice() : desktopLibraryOrder.tracks;
     } else tracks = visibleTracks().slice();
     if (query) tracks = tracks.filter(track =>
       [trackTitle(track), track.name, playerArtist(track), playerAlbum(track)].some(value => value.toLocaleLowerCase().includes(query)));
@@ -1767,16 +1775,23 @@
       return sort.direction * (left === right ? 0 : typeof left === "number" ? left - right : compareTrackNames(left, right));
     });
     state.recentAlbumCache ??= buildRecentAlbums();
-    const albums = new Map(state.recentAlbumCache.map(album => [album.path, album]));
+    if (desktopAlbumIndex?.source !== state.recentAlbumCache) {
+      const albums = new Map();
+      for (const album of state.recentAlbumCache) {
+        for (const track of album.tracks) albums.set(track.id, album);
+      }
+      desktopAlbumIndex = { source: state.recentAlbumCache, albums };
+    }
     const groups = new Map();
     let previousPath;
     let run = 0;
     for (const track of tracks) {
-      const path = recentAlbumPath(track);
+      const album = desktopAlbumIndex.albums.get(track.id);
+      const path = album.path;
       if (path !== previousPath) run += 1;
       previousPath = path;
       const key = playlistOrder === true ? run : path;
-      if (!groups.has(key)) groups.set(key, { album: albums.get(path), tracks: [] });
+      if (!groups.has(key)) groups.set(key, { album, tracks: [] });
       groups.get(key).tracks.push(track);
     }
     const albumGroups = [...groups.values()];
@@ -2230,6 +2245,122 @@
     }
     els.trackCount.textContent = viewTotals.text;
   }
+  let desktopWindow;
+  function makeDesktopAlbumGroup({ album, tracks }, index) {
+    const group = document.createElement("div");
+    group.className = "desktop-album-group";
+    group.classList.toggle("has-album-divider", index > 0);
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", album.name);
+    group.append(recentAlbumTile(album));
+    tracks.forEach((track, offset) => group.append(makeTrackRow(track, offset, true)));
+    return group;
+  }
+
+  function mountDesktopWindow(groups) {
+    const style = getComputedStyle(els.trackList);
+    const artworkWidth = parseFloat(style.getPropertyValue("--desktop-art-width"));
+    const rowHeight = parseFloat(style.getPropertyValue("--desktop-row-height"));
+    const offsets = [0];
+    const locations = new Map();
+    groups.forEach(({ tracks }, index) => {
+      const divider = index > 0 ? 1 : 0;
+      offsets.push(offsets[index] + Math.max(artworkWidth, tracks.length * rowHeight + divider));
+      tracks.forEach((track, row) => {
+        if (!locations.has(track.id)) locations.set(track.id, offsets[index] + row * rowHeight + divider);
+      });
+    });
+    const spacer = () => {
+      const node = document.createElement("div");
+      node.className = "desktop-table-spacer";
+      node.setAttribute("aria-hidden", "true");
+      return node;
+    };
+    const top = spacer();
+    const bottom = spacer();
+    els.tableBody.append(top, bottom);
+    desktopWindow = { groups, offsets, locations, top, bottom, mounted: new Map() };
+    renderDesktopWindow();
+  }
+
+  function trimDesktopArtwork() {
+    const retainedLimit = 128;
+    if (state.artworkLinks.size <= retainedLimit) return;
+    const protectedIds = new Set([state.current?.id, state.viewerTrack?.id]);
+    for (const images of state.recentArtworkElements.values()) {
+      for (const image of images) {
+        protectedIds.add(image._flurbTrack?.id);
+        protectedIds.add(image._flurbArtworkId);
+        protectedIds.add(image._flurbArtworkPending?.trackId);
+      }
+    }
+    for (const [id, link] of state.artworkLinks) {
+      if (protectedIds.has(id)) continue;
+      state.artworkLinks.delete(id);
+      // Let a remounted cover reload the blob from IndexedDB.
+      state.completedMetadata.delete(id);
+      revokeArtworkLink(link);
+      if (state.artworkLinks.size <= retainedLimit) break;
+    }
+  }
+
+  function renderDesktopWindow() {
+    if (!desktopWindow) return;
+    const { groups, offsets, top, bottom, mounted } = desktopWindow;
+    const scroller = els.tableScroll;
+    const overscan = 480;
+    const findGroup = position => {
+      let left = 0;
+      let right = groups.length;
+      while (left < right) {
+        const mid = (left + right) >>> 1;
+        if (offsets[mid + 1] <= position) left = mid + 1;
+        else right = mid;
+      }
+      return left;
+    };
+    const first = findGroup(Math.max(0, scroller.scrollTop - overscan));
+    const end = Math.min(groups.length, findGroup(scroller.scrollTop + scroller.clientHeight + overscan) + 1);
+    for (const [index, group] of mounted) {
+      if (index >= first && index < end) continue;
+      const { album } = groups[index];
+      const image = group.querySelector(".desktop-album-artwork img");
+      state.artworkObserver?.unobserve(image);
+      const elements = state.artworkElements.get(image._flurbTrack?.id);
+      elements?.delete(image);
+      if (elements && !elements.size) state.artworkElements.delete(image._flurbTrack.id);
+      const covers = state.recentArtworkElements.get(album.path);
+      covers?.delete(image);
+      if (covers && !covers.size) state.recentArtworkElements.delete(album.path);
+      group.remove();
+      mounted.delete(index);
+    }
+    let anchor = bottom;
+    for (let index = end - 1; index >= first; index--) {
+      let group = mounted.get(index);
+      if (!group) {
+        group = makeDesktopAlbumGroup(groups[index], index);
+        renderLucideIcons(group);
+        anchor.before(group);
+        mounted.set(index, group);
+      }
+      anchor = group;
+    }
+    top.style.height = `${offsets[first]}px`;
+    bottom.style.height = `${offsets[groups.length] - offsets[end]}px`;
+    trimDesktopArtwork();
+  }
+  let desktopWindowFrame = 0;
+  function scheduleDesktopWindow() {
+    if (!desktopWindow || desktopWindowFrame) return;
+    desktopWindowFrame = requestAnimationFrame(() => {
+      desktopWindowFrame = 0;
+      renderDesktopWindow();
+    });
+  }
+  els.tableScroll.addEventListener("scroll", scheduleDesktopWindow, { passive: true });
+  if ("ResizeObserver" in window) new ResizeObserver(scheduleDesktopWindow).observe(els.tableScroll);
+
   function renderTracks(scrollSearch = true) {
     closeDesktopTrackMenu();
     closeDesktopPlaylistMenu();
@@ -2237,6 +2368,7 @@
     updateViewTotals();
     setLibraryLoading(false);
     state.listObserver?.disconnect();
+    desktopWindow = null;
     state.artworkObserver?.disconnect();
     state.artworkElements.clear();
     state.recentArtworkElements.clear();
@@ -2270,22 +2402,13 @@
         return;
       }
       const groups = desktopTrackCache.albumGroups;
-      const appendTracks = (start) => {
+      if (groups.length > 60) mountDesktopWindow(groups);
+      else {
         const fragment = document.createDocumentFragment();
-        for (const { album, tracks } of groups.slice(start, state.displayLimit)) {
-          const group = document.createElement("div");
-          group.className = "desktop-album-group";
-          group.setAttribute("role", "group");
-          group.setAttribute("aria-label", album.name);
-          group.append(recentAlbumTile(album));
-          tracks.forEach((track, index) => group.append(makeTrackRow(track, index, true)));
-          fragment.append(group);
-        }
+        groups.forEach((group, index) => fragment.append(makeDesktopAlbumGroup(group, index)));
         renderLucideIcons(fragment);
         els.tableBody.append(fragment);
-      };
-      appendTracks(0);
-      observeMoreRows(groups.length, appendTracks);
+      }
       return;
     }
     if (showAlbumGrid) {
@@ -3792,12 +3915,14 @@
   }, true);
   function desktopRowForTrack(track) {
     desktopTracks();
-    const index = desktopTrackCache.albumGroups.findIndex(group => group.tracks.some(candidate => candidate.id === track.id));
-    if (index >= state.displayLimit) {
-      state.displayLimit = index + 1;
-      renderTracks(false);
+    const selector = `.track-row[data-track-id="${CSS.escape(track.id)}"]`;
+    let row = els.tableBody.querySelector(selector);
+    if (!row && desktopWindow?.locations.has(track.id)) {
+      els.tableScroll.scrollTop = desktopWindow.locations.get(track.id);
+      renderDesktopWindow();
+      row = els.tableBody.querySelector(selector);
     }
-    return els.tableBody.querySelector(`.track-row[data-track-id="${CSS.escape(track.id)}"]`);
+    return row;
   }
 
   function selectedTableTrack() {
